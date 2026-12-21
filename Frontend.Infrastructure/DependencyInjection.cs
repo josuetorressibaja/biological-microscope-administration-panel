@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using UCR.EB.BioMicroscopeAdmin.Frontend.Application.Repositories;
+using UCR.EB.BioMicroscopeAdmin.Frontend.Application.Services;
 using UCR.EB.BioMicroscopeAdmin.Frontend.Infrastructure.ApiClient;
+using UCR.EB.BioMicroscopeAdmin.Frontend.Infrastructure.Auth;
 using UCR.EB.BioMicroscopeAdmin.Frontend.Infrastructure.Repositories;
 
 namespace UCR.EB.BioMicroscopeAdmin.Frontend.Infrastructure;
@@ -12,13 +14,18 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructureLayerServices(
         this IServiceCollection services, string apiBaseUrl)
     {
+        services.AddSingleton<ISessionStore, LocalStorageSessionStore>();
+        services.AddTransient<AuthTokenHandler>();
+
         services.AddHttpClient<BioMicroscopeApiClient>(c =>
-            c.BaseAddress = new Uri(apiBaseUrl));
+                c.BaseAddress = new Uri(apiBaseUrl))
+            .AddHttpMessageHandler<AuthTokenHandler>();
 
         services.AddScoped<IGroupRepository, GroupRepository>();
         services.AddScoped<IBoxRepository, BoxRepository>();
         services.AddScoped<ISlideRepository, SlideRepository>();
         services.AddScoped<IImageRepository, ImageRepository>();
+        services.AddScoped<IAuthRepository, AuthRepository>();
         return services;
     }
 }

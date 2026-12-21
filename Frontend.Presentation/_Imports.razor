@@ -3,6 +3,8 @@
 @using Microsoft.AspNetCore.Components.Forms
 @using Microsoft.AspNetCore.Components.Web
 @using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
 @using MudBlazor
 @using UCR.EB.BioMicroscopeAdmin.Frontend.Application.Services
 @using UCR.EB.BioMicroscopeAdmin.Frontend.Application.Dtos.Groups
@@ -11,3 +13,7 @@
 @using UCR.EB.BioMicroscopeAdmin.Frontend.Application.Dtos.Images
 @using UCR.EB.BioMicroscopeAdmin.Frontend.Presentation.Components.Dialogs
 @using UCR.EB.BioMicroscopeAdmin.Frontend.Presentation.Layout
+@using UCR.EB.BioMicroscopeAdmin.Frontend.Presentation.Components.Auth
+
+@* Toda página requiere sesión salvo las marcadas con [AllowAnonymous] (login). *@
+@attribute [Authorize]

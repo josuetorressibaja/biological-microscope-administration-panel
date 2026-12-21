@@ -16,6 +16,24 @@ internal sealed class BioMicroscopeApiClient(HttpClient http)
         return result ?? throw new InvalidOperationException("Empty response body from API.");
     }
 
+    // Auth: wrong credentials or a missing demo account come back as null, not as an exception.
+    public async Task<LoginResponse?> LoginAsync(LoginRequest body) =>
+        await ReadLoginAsync(await http.PostAsJsonAsync("api/auth/login", body));
+
+    public async Task<LoginResponse?> DemoLoginAsync() =>
+        await ReadLoginAsync(await http.PostAsync("api/auth/demo-login", null));
+
+    public Task<AuthOptionsResponse?> GetAuthOptionsAsync() =>
+        http.GetFromJsonAsync<AuthOptionsResponse>("api/auth/options");
+
+    private static async Task<LoginResponse?> ReadLoginAsync(HttpResponseMessage response)
+    {
+        if (response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.NotFound)
+            return null;
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<LoginResponse>();
+    }
+
     // Groups
     public Task<List<GroupResponse>?> GetGroupsAsync() =>
         http.GetFromJsonAsync<List<GroupResponse>>("api/groups");
