@@ -13,11 +13,15 @@ The UI is in Spanish (it is built for UCR staff); the code and API are in Englis
 
 ![Slides list](docs/screenshots/slides.jpg)
 
+<p align="center"><img src="docs/screenshots/login.png" alt="Login" width="420"></p>
+
 ## Features
 
 - CRUD for **groups → boxes → slides**, with search, box filter and server-side pagination.
 - Image upload per slide (max. 6) with drag-and-drop reordering.
-- REST API documented with Swagger / OpenAPI.
+- **Authentication and roles**: JWT bearer tokens issued by ASP.NET Core Identity. *Admins* can
+  edit; *viewers* can only browse. A "sign in as guest" button gives read-only access for demos.
+- REST API documented with Swagger / OpenAPI (with an *Authorize* button for the token).
 - Runs three ways from the same codebase:
   - **Web**: a single Docker image where the API also serves the Blazor SPA.
   - **Desktop**: Electron installer for Windows with an embedded PostgreSQL (no Docker needed).
@@ -27,10 +31,10 @@ The UI is in Spanish (it is built for UCR staff); the code and API are in Englis
 
 | Layer | Technology |
 |---|---|
-| Backend | ASP.NET Core 9 Minimal APIs, EF Core 9, Npgsql |
+| Backend | ASP.NET Core 9 Minimal APIs, EF Core 9, Npgsql, ASP.NET Core Identity, JWT |
 | Frontend | Blazor WebAssembly, MudBlazor |
 | Database | PostgreSQL 17 |
-| Tests | xUnit, Moq, EF Core SQLite in-memory (320+ tests) |
+| Tests | xUnit, Moq, EF Core SQLite in-memory (350+ tests) |
 | Delivery | Docker, GitHub Actions, Render, Electron |
 
 ## Architecture
@@ -43,14 +47,14 @@ Backend.Api                  → host: config, middleware, migrations, static SP
 Backend.Presentation         → Minimal API endpoints, handlers, DTOs, mappers
 Backend.Application          → use-case services
 Backend.Domain               → entities, value objects, repository interfaces, domain exceptions
-Backend.Infrastructure       → EF Core DbContext, repositories, file storage
+Backend.Infrastructure       → EF Core DbContext, repositories, file storage, Identity + JWT
 Backend.DependencyInjection  → wires all layers together
 
 Frontend                     → Blazor WASM host
 Frontend.Presentation        → pages, dialogs, layout, theme
 Frontend.Application         → services and DTOs used by the pages
 Frontend.Domain              → client-side entities and validation
-Frontend.Infrastructure      → typed HTTP client for the API
+Frontend.Infrastructure      → typed HTTP client for the API, token handler, session storage
 ```
 
 Highlights:
@@ -59,6 +63,9 @@ Highlights:
   instead of scattering validation across controllers.
 - **Repository interfaces live in the domain**, with both EF Core and in-memory implementations
   (the in-memory ones are used for fast tests).
+- **Authorization is enforced by the API**: every `/api` route requires a signed-in user, and
+  every write requires the `Admin` role (`401` / `403` otherwise). The SPA only hides the buttons a
+  viewer can't use. Login is rate limited (10/min per IP) and accounts lock after 5 failed attempts.
 - The API is served under **`/api`**, so the SPA owns every other route and deep links / page
   reloads work when both are hosted from the same origin.
 
@@ -72,6 +79,13 @@ docker compose up --build
 
 Open http://localhost:8080. The database starts with a sample collection
 (`SeedDemoData=true`). Swagger is at http://localhost:8080/swagger.
+
+Local test accounts (defined in `docker-compose.yml` and `appsettings.Development.json`):
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@biomicroscopio.local` | `Admin1234` |
+| Viewer | `visitante@biomicroscopio.local` | `Visitante1234` (or use *Entrar como visitante*) |
 
 ### Development
 
@@ -98,6 +112,8 @@ dotnet test
 ```
 
 Produces an NSIS installer in `Electron/dist` that bundles the API, the SPA and an embedded PostgreSQL.
+On first launch it creates a local admin account (`admin@biomicroscopio.local` / `Admin1234`, or the
+values of the `Auth__Admin__Email` / `Auth__Admin__Password` environment variables).
 
 ## Configuration
 
@@ -106,6 +122,9 @@ Produces an NSIS installer in `Electron/dist` that bundles the API, the SPA and 
 | `ConnectionStrings__DefaultConnection` | Npgsql connection string (`Host=...;Database=...;Username=...;Password=...`) |
 | `SeedDemoData` | `true` loads a sample collection when the database is empty |
 | `DisableHttpsRedirect` | `true` when TLS is terminated by a proxy or not used (Docker, Electron) |
+| `Jwt__Key` | Token signing key, at least 32 bytes. If unset a random key is used and sessions end on restart |
+| `Auth__Admin__Email`, `Auth__Admin__Password` | Admin account created on startup if it doesn't exist |
+| `Auth__DemoViewer__Email`, `Auth__DemoViewer__Password` | Read-only account; enables the *Entrar como visitante* button |
 | `ApiBaseUrl` (frontend) | API origin; empty means "same origin as the SPA" |
 
 ## Deployment
@@ -113,6 +132,8 @@ Produces an NSIS installer in `Electron/dist` that bundles the API, the SPA and 
 `render.yaml` is a [Render](https://render.com) blueprint for the Docker image. Create a PostgreSQL
 database (e.g. [Neon](https://neon.tech) free tier or Render Postgres) and set
 `ConnectionStrings__DefaultConnection` to it in Npgsql format, adding `SSL Mode=Require`.
+Render asks for the admin email and password when the blueprint is created, and generates the
+JWT key and the demo viewer's password itself.
 
 Uploaded images are stored on the container's disk. On hosts without a persistent disk (like
 Render's free plan) they are lost on redeploy; the catalog data in PostgreSQL is not.
