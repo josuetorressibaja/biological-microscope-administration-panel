@@ -20,7 +20,7 @@ public static class CreateSlideHandler
         {
             var entity = SlideMapper.ToEntity(request);
             var created = await service.CreateAsync(entity);
-            return TypedResults.Created($"/slides/{created.Id}", SlideMapper.ToResponse(created));
+            return TypedResults.Created($"/api/slides/{created.Id}", SlideMapper.ToResponse(created));
         }
         catch (ValidationException ex)
         {

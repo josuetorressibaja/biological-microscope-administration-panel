@@ -20,7 +20,7 @@ public static class CreateGroupHandler
         {
             var entity = GroupMapper.ToEntity(request);
             var created = await service.CreateAsync(entity);
-            return TypedResults.Created($"/groups/{created.Id}", GroupMapper.ToResponse(created));
+            return TypedResults.Created($"/api/groups/{created.Id}", GroupMapper.ToResponse(created));
         }
         catch (ValidationException ex)
         {

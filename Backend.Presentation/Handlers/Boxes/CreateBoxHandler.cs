@@ -20,7 +20,7 @@ public static class CreateBoxHandler
         {
             var entity = BoxMapper.ToEntity(request);
             var created = await service.CreateAsync(entity);
-            return TypedResults.Created($"/boxes/{created.Id}", BoxMapper.ToResponse(created));
+            return TypedResults.Created($"/api/boxes/{created.Id}", BoxMapper.ToResponse(created));
         }
         catch (ValidationException ex)
         {

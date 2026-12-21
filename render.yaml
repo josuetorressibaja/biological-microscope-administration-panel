@@ -1,0 +1,18 @@
+# Blueprint de Render (https://render.com/docs/blueprint-spec).
+# La base de datos se configura aparte (p. ej. Neon o Render Postgres) y su
+# cadena de conexión se pega en ConnectionStrings__DefaultConnection, en
+# formato Npgsql: Host=...;Database=...;Username=...;Password=...;SSL Mode=Require
+services:
+  - type: web
+    name: biomicroscope-admin
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: SeedDemoData
+        value: "true"
+      - key: ConnectionStrings__DefaultConnection
+        sync: false

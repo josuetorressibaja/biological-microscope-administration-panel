@@ -57,9 +57,20 @@ app.MapGet("/health", async (AppDbContext db) =>
 // El empaquetado de escritorio sirve la SPA de Blazor WASM directamente desde
 // wwwroot; las rutas que no coincidan con la API ni con un archivo estático
 // deben caer en index.html para que el enrutamiento del lado del cliente funcione.
+// Una ruta /api desconocida debe devolver 404, no la página de la SPA.
+app.MapFallback("/api/{**path}", () => Results.NotFound());
 app.MapFallbackToFile("index.html");
 
 await MigrateDatabaseWithRetryAsync(app);
+
+// Para la demo pública: carga una colección de ejemplo si la base está vacía.
+if (app.Configuration.GetValue<bool>("SeedDemoData"))
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    if (await DemoDataSeeder.SeedAsync(db))
+        app.Logger.LogInformation("Seeded demo data into an empty database");
+}
 
 await app.RunAsync();
 
