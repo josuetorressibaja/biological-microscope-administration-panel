@@ -63,6 +63,15 @@ app.MapFallbackToFile("index.html");
 
 await MigrateDatabaseWithRetryAsync(app);
 
+// Para la demo pública: carga una colección de ejemplo si la base está vacía.
+if (app.Configuration.GetValue<bool>("SeedDemoData"))
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    if (await DemoDataSeeder.SeedAsync(db))
+        app.Logger.LogInformation("Seeded demo data into an empty database");
+}
+
 await app.RunAsync();
 
 static async Task MigrateDatabaseWithRetryAsync(WebApplication app, int maxAttempts = 30, int delayMs = 2000)
