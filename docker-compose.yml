@@ -1,3 +1,6 @@
+# Desarrollo:      docker compose up -d db       (solo PostgreSQL, para `dotnet run`)
+# App completa:    docker compose up --build     (PostgreSQL + API + SPA en http://localhost:8080)
+
 services:
   db:
     image: postgres:17
@@ -17,5 +20,21 @@ services:
       timeout: 5s
       retries: 10
 
+  app:
+    build: .
+    container_name: biomicroscope_app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__DefaultConnection: "Host=db;Database=biomicroscope_admin;Username=postgres;Password=postgres"
+      SeedDemoData: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - biomicroscope_uploads:/app/wwwroot/uploads
+    restart: unless-stopped
+
 volumes:
   biomicroscope_pgdata:
+  biomicroscope_uploads:
