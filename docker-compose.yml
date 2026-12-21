@@ -29,6 +29,12 @@ services:
     environment:
       ConnectionStrings__DefaultConnection: "Host=db;Database=biomicroscope_admin;Username=postgres;Password=postgres"
       SeedDemoData: "true"
+      # Cuentas de prueba locales; en producción se definen como secretos.
+      Jwt__Key: "local-docker-signing-key-change-me-0123456789"
+      Auth__Admin__Email: "admin@biomicroscopio.local"
+      Auth__Admin__Password: "Admin1234"
+      Auth__DemoViewer__Email: "visitante@biomicroscopio.local"
+      Auth__DemoViewer__Password: "Visitante1234"
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
