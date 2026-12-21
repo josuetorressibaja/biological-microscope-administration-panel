@@ -1,7 +1,10 @@
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Endpoints;
+using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Security;
 
 namespace UCR.EB.BioMicroscopeAdmin.Backend.Presentation;
 
@@ -11,6 +14,17 @@ public static class DependencyInjection
     /// <summary>Registers presentation layer services into the dependency injection container.</summary>
     public static IServiceCollection AddPresentationLayerServices(this IServiceCollection services)
     {
+        services.AddAuthorization(AuthPolicies.Configure);
+
+        // Slows down password guessing: at most 10 login attempts per minute per client IP.
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddPolicy(AuthEndpoints.LoginRateLimitPolicy, context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+        });
         return services;
     }
 
@@ -19,7 +33,9 @@ public static class DependencyInjection
     {
         // Toda la API vive bajo /api para no chocar con las rutas de la SPA
         // (/groups, /slides/{id}, ...) cuando ambas se sirven desde el mismo origen.
-        var api = builder.MapGroup("/api");
+        // Por defecto todo requiere sesión; cada endpoint de escritura exige además rol Admin.
+        var api = builder.MapGroup("/api").RequireAuthorization(AuthPolicies.CanRead);
+        api.MapAuthEndpoints();
         api.MapGroupEndpoints();
         api.MapBoxEndpoints();
         api.MapSlideEndpoints();
