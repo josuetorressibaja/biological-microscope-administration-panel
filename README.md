@@ -1,6 +1,6 @@
 # Biological Microscope Administration Panel
 
-[![CI](https://github.com/RolandoVillavicencio013/biological-microscope-administration-panel/actions/workflows/ci.yml/badge.svg)](https://github.com/RolandoVillavicencio013/biological-microscope-administration-panel/actions/workflows/ci.yml)
+[![CI](https://github.com/josuetorressibaja/biological-microscope-administration-panel/actions/workflows/ci.yml/badge.svg)](https://github.com/josuetorressibaja/biological-microscope-administration-panel/actions/workflows/ci.yml)
 ![.NET 9](https://img.shields.io/badge/.NET-9.0-512BD4)
 ![Blazor WASM](https://img.shields.io/badge/Blazor-WebAssembly-512BD4)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-336791)
