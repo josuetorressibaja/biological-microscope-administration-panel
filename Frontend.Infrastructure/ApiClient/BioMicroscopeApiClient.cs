@@ -18,38 +18,38 @@ internal sealed class BioMicroscopeApiClient(HttpClient http)
 
     // Groups
     public Task<List<GroupResponse>?> GetGroupsAsync() =>
-        http.GetFromJsonAsync<List<GroupResponse>>("groups");
+        http.GetFromJsonAsync<List<GroupResponse>>("api/groups");
 
     public Task<GroupResponse?> GetGroupAsync(int id) =>
-        http.GetFromJsonAsync<GroupResponse>($"groups/{id}");
+        http.GetFromJsonAsync<GroupResponse>($"api/groups/{id}");
 
     public async Task<GroupResponse> CreateGroupAsync(CreateGroupRequest body) =>
-        await ReadCreatedAsync<GroupResponse>(await http.PostAsJsonAsync("groups", body));
+        await ReadCreatedAsync<GroupResponse>(await http.PostAsJsonAsync("api/groups", body));
 
     public async Task<GroupResponse> UpdateGroupAsync(int id, CreateGroupRequest body) =>
-        await ReadCreatedAsync<GroupResponse>(await http.PutAsJsonAsync($"groups/{id}", body));
+        await ReadCreatedAsync<GroupResponse>(await http.PutAsJsonAsync($"api/groups/{id}", body));
 
     public async Task DeleteGroupAsync(int id) =>
-        (await http.DeleteAsync($"groups/{id}")).EnsureSuccessStatusCode();
+        (await http.DeleteAsync($"api/groups/{id}")).EnsureSuccessStatusCode();
 
     // Boxes
     public Task<List<BoxResponse>?> GetBoxesAsync() =>
-        http.GetFromJsonAsync<List<BoxResponse>>("boxes");
+        http.GetFromJsonAsync<List<BoxResponse>>("api/boxes");
 
     public Task<BoxResponse?> GetBoxAsync(int id) =>
-        http.GetFromJsonAsync<BoxResponse>($"boxes/{id}");
+        http.GetFromJsonAsync<BoxResponse>($"api/boxes/{id}");
 
     public Task<List<BoxResponse>?> GetBoxesByGroupAsync(int groupId) =>
-        http.GetFromJsonAsync<List<BoxResponse>>($"groups/{groupId}/boxes");
+        http.GetFromJsonAsync<List<BoxResponse>>($"api/groups/{groupId}/boxes");
 
     public async Task<BoxResponse> CreateBoxAsync(CreateBoxRequest body) =>
-        await ReadCreatedAsync<BoxResponse>(await http.PostAsJsonAsync("boxes", body));
+        await ReadCreatedAsync<BoxResponse>(await http.PostAsJsonAsync("api/boxes", body));
 
     public async Task<BoxResponse> UpdateBoxAsync(int id, UpdateBoxRequest body) =>
-        await ReadCreatedAsync<BoxResponse>(await http.PutAsJsonAsync($"boxes/{id}", body));
+        await ReadCreatedAsync<BoxResponse>(await http.PutAsJsonAsync($"api/boxes/{id}", body));
 
     public async Task DeleteBoxAsync(int id) =>
-        (await http.DeleteAsync($"boxes/{id}")).EnsureSuccessStatusCode();
+        (await http.DeleteAsync($"api/boxes/{id}")).EnsureSuccessStatusCode();
 
     // Slides
     public Task<PagedSlidesResponse?> GetSlidesAsync(string? search, int? boxId, int page, int pageSize)
@@ -57,27 +57,27 @@ internal sealed class BioMicroscopeApiClient(HttpClient http)
         var query = new List<string> { $"page={page}", $"pageSize={pageSize}" };
         if (!string.IsNullOrWhiteSpace(search)) query.Add($"search={Uri.EscapeDataString(search)}");
         if (boxId is not null) query.Add($"boxId={boxId}");
-        return http.GetFromJsonAsync<PagedSlidesResponse>($"slides?{string.Join('&', query)}");
+        return http.GetFromJsonAsync<PagedSlidesResponse>($"api/slides?{string.Join('&', query)}");
     }
 
     public Task<SlideDetailResponse?> GetSlideAsync(int id) =>
-        http.GetFromJsonAsync<SlideDetailResponse>($"slides/{id}");
+        http.GetFromJsonAsync<SlideDetailResponse>($"api/slides/{id}");
 
     public Task<List<SlideResponse>?> GetSlidesByBoxAsync(int boxId) =>
-        http.GetFromJsonAsync<List<SlideResponse>>($"boxes/{boxId}/slides");
+        http.GetFromJsonAsync<List<SlideResponse>>($"api/boxes/{boxId}/slides");
 
     public async Task<SlideResponse> CreateSlideAsync(CreateSlideRequest body) =>
-        await ReadCreatedAsync<SlideResponse>(await http.PostAsJsonAsync("slides", body));
+        await ReadCreatedAsync<SlideResponse>(await http.PostAsJsonAsync("api/slides", body));
 
     public async Task<SlideResponse> UpdateSlideAsync(int id, UpdateSlideRequest body) =>
-        await ReadCreatedAsync<SlideResponse>(await http.PutAsJsonAsync($"slides/{id}", body));
+        await ReadCreatedAsync<SlideResponse>(await http.PutAsJsonAsync($"api/slides/{id}", body));
 
     public async Task DeleteSlideAsync(int id) =>
-        (await http.DeleteAsync($"slides/{id}")).EnsureSuccessStatusCode();
+        (await http.DeleteAsync($"api/slides/{id}")).EnsureSuccessStatusCode();
 
     // Images
     public Task<List<ImageResponse>?> GetImagesAsync(int slideId) =>
-        http.GetFromJsonAsync<List<ImageResponse>>($"slides/{slideId}/images");
+        http.GetFromJsonAsync<List<ImageResponse>>($"api/slides/{slideId}/images");
 
     public async Task<ImageResponse> UploadImageAsync(int slideId, Stream fileStream, string fileName, int order)
     {
@@ -86,12 +86,12 @@ internal sealed class BioMicroscopeApiClient(HttpClient http)
         content.Add(fileContent, "file", fileName);
         content.Add(new StringContent(order.ToString()), "order");
         return await ReadCreatedAsync<ImageResponse>(
-            await http.PostAsync($"slides/{slideId}/images", content));
+            await http.PostAsync($"api/slides/{slideId}/images", content));
     }
 
     public async Task<ImageResponse> UpdateImageOrderAsync(int id, UpdateImageOrderRequest body) =>
-        await ReadCreatedAsync<ImageResponse>(await http.PutAsJsonAsync($"images/{id}", body));
+        await ReadCreatedAsync<ImageResponse>(await http.PutAsJsonAsync($"api/images/{id}", body));
 
     public async Task DeleteImageAsync(int id) =>
-        (await http.DeleteAsync($"images/{id}")).EnsureSuccessStatusCode();
+        (await http.DeleteAsync($"api/images/{id}")).EnsureSuccessStatusCode();
 }

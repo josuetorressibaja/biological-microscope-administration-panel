@@ -45,6 +45,6 @@ public static class UploadImageHandler
 
         var image = new Image(url!, fileName!, imageOrder!, id);
         var created = await imageService.CreateAsync(image);
-        return TypedResults.Created($"/slides/{id}/images", ImageMapper.ToResponse(created));
+        return TypedResults.Created($"/api/slides/{id}/images", ImageMapper.ToResponse(created));
     }
 }

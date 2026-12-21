@@ -150,7 +150,7 @@ public class UploadImageHandlerTests
 
         // Assert
         var createdResult = Assert.IsType<Created<ImageResponse>>(result.Result);
-        Assert.Equal($"/slides/{SlideId}/images", createdResult.Location);
+        Assert.Equal($"/api/slides/{SlideId}/images", createdResult.Location);
     }
 
     [Fact]
