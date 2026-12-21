@@ -24,9 +24,12 @@ public class CreateSlideHandlerTests
         var created = new Slide(NewId, SlideCode.Create(ValidCode), SlideName.Create(ValidName), ParentBoxId);
         var service = new Mock<ISlideService>();
         service.Setup(s => s.CreateAsync(It.IsAny<Slide>())).ReturnsAsync(created);
+        var boxes = new Mock<IBoxService>();
+        boxes.Setup(b => b.FindByIdAsync(ParentBoxId))
+            .ReturnsAsync(new Box(ParentBoxId, BoxNumber.Create(1), BoxName.Create("Cyanobacteria"), 1));
 
         // Act
-        var result = await CreateSlideHandler.HandleAsync(request, service.Object);
+        var result = await CreateSlideHandler.HandleAsync(request, service.Object, boxes.Object);
 
         // Assert
         var createdResult = Assert.IsType<Created<SlideResponse>>(result.Result);
@@ -41,10 +44,28 @@ public class CreateSlideHandlerTests
         var service = new Mock<ISlideService>();
 
         // Act
-        var result = await CreateSlideHandler.HandleAsync(request, service.Object);
+        var result = await CreateSlideHandler.HandleAsync(request, service.Object, new Mock<IBoxService>().Object);
 
         // Assert
         var badRequestResult = Assert.IsType<BadRequest<ErrorResponse>>(result.Result);
         Assert.Equal(2, badRequestResult.Value!.Errors.Count);
+    }
+
+    [Fact]
+    public async Task HandleAsync_UnknownBox_ReturnsBadRequestWithoutCreating()
+    {
+        // Arrange
+        var request = new CreateSlideRequest(ValidCode, ValidName, ParentBoxId, null, null);
+        var service = new Mock<ISlideService>();
+        var boxes = new Mock<IBoxService>();
+        boxes.Setup(b => b.FindByIdAsync(ParentBoxId)).ReturnsAsync((Box?)null);
+
+        // Act
+        var result = await CreateSlideHandler.HandleAsync(request, service.Object, boxes.Object);
+
+        // Assert
+        var badRequest = Assert.IsType<BadRequest<ErrorResponse>>(result.Result);
+        Assert.Equal("BoxId", badRequest.Value!.Errors.Single().Field);
+        service.Verify(s => s.CreateAsync(It.IsAny<Slide>()), Times.Never);
     }
 }

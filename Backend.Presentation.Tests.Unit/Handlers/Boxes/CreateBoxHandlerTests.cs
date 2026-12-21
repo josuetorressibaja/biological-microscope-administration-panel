@@ -24,9 +24,11 @@ public class CreateBoxHandlerTests
         var created = new Box(NewId, BoxNumber.Create(ValidNumber), BoxName.Create(ValidName), ParentGroupId);
         var service = new Mock<IBoxService>();
         service.Setup(s => s.CreateAsync(It.IsAny<Box>())).ReturnsAsync(created);
+        var groups = new Mock<IGroupService>();
+        groups.Setup(g => g.FindByIdAsync(ParentGroupId)).ReturnsAsync(new Group(ParentGroupId, GroupName.Create("Bacteria")));
 
         // Act
-        var result = await CreateBoxHandler.HandleAsync(request, service.Object);
+        var result = await CreateBoxHandler.HandleAsync(request, service.Object, groups.Object);
 
         // Assert
         var createdResult = Assert.IsType<Created<BoxResponse>>(result.Result);
@@ -41,10 +43,28 @@ public class CreateBoxHandlerTests
         var service = new Mock<IBoxService>();
 
         // Act
-        var result = await CreateBoxHandler.HandleAsync(request, service.Object);
+        var result = await CreateBoxHandler.HandleAsync(request, service.Object, new Mock<IGroupService>().Object);
 
         // Assert
         var badRequestResult = Assert.IsType<BadRequest<ErrorResponse>>(result.Result);
         Assert.Equal(2, badRequestResult.Value!.Errors.Count);
+    }
+
+    [Fact]
+    public async Task HandleAsync_UnknownGroup_ReturnsBadRequestWithoutCreating()
+    {
+        // Arrange
+        var request = new CreateBoxRequest(ValidNumber, ValidName, ParentGroupId);
+        var service = new Mock<IBoxService>();
+        var groups = new Mock<IGroupService>();
+        groups.Setup(g => g.FindByIdAsync(ParentGroupId)).ReturnsAsync((Group?)null);
+
+        // Act
+        var result = await CreateBoxHandler.HandleAsync(request, service.Object, groups.Object);
+
+        // Assert
+        var badRequest = Assert.IsType<BadRequest<ErrorResponse>>(result.Result);
+        Assert.Equal("GroupId", badRequest.Value!.Errors.Single().Field);
+        service.Verify(s => s.CreateAsync(It.IsAny<Box>()), Times.Never);
     }
 }
