@@ -63,6 +63,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UCR.EB.BioMicroscopeAdmin.F
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UCR.EB.BioMicroscopeAdmin.Frontend.Presentation.Tests.Unit", "Frontend.Presentation.Tests.Unit\UCR.EB.BioMicroscopeAdmin.Frontend.Presentation.Tests.Unit.csproj", "{D591861F-1FFD-4A90-B338-9A338EF1ED83}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Backend.Api.Tests.Integration", "Backend.Api.Tests.Integration", "{2768655E-BC90-0626-C81E-7E4E3E31A59C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UCR.EB.BioMicroscopeAdmin.Backend.Api.Tests.Integration", "Backend.Api.Tests.Integration\UCR.EB.BioMicroscopeAdmin.Backend.Api.Tests.Integration.csproj", "{7DBA58D2-B3EC-4644-8588-5F811A87550B}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -313,6 +317,18 @@ Global
 		{D591861F-1FFD-4A90-B338-9A338EF1ED83}.Release|x64.Build.0 = Release|Any CPU
 		{D591861F-1FFD-4A90-B338-9A338EF1ED83}.Release|x86.ActiveCfg = Release|Any CPU
 		{D591861F-1FFD-4A90-B338-9A338EF1ED83}.Release|x86.Build.0 = Release|Any CPU
+		{7DBA58D2-B3EC-4644-8588-5F811A87550B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7DBA58D2-B3EC-4644-8588-5F811A87550B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7DBA58D2-B3EC-4644-8588-5F811A87550B}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{7DBA58D2-B3EC-4644-8588-5F811A87550B}.Debug|x64.Build.0 = Debug|Any CPU
+		{7DBA58D2-B3EC-4644-8588-5F811A87550B}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{7DBA58D2-B3EC-4644-8588-5F811A87550B}.Debug|x86.Build.0 = Debug|Any CPU
+		{7DBA58D2-B3EC-4644-8588-5F811A87550B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7DBA58D2-B3EC-4644-8588-5F811A87550B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7DBA58D2-B3EC-4644-8588-5F811A87550B}.Release|x64.ActiveCfg = Release|Any CPU
+		{7DBA58D2-B3EC-4644-8588-5F811A87550B}.Release|x64.Build.0 = Release|Any CPU
+		{7DBA58D2-B3EC-4644-8588-5F811A87550B}.Release|x86.ActiveCfg = Release|Any CPU
+		{7DBA58D2-B3EC-4644-8588-5F811A87550B}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -346,5 +362,6 @@ Global
 		{E31987E6-7E65-440A-8C85-456C1082D65A} = {B3C4D5E6-F7A8-9012-BCDE-F01234567890}
 		{EAF3364D-2483-425C-BE9E-14618C546A00} = {C4D5E6F7-A8B9-0123-CDEF-012345678901}
 		{D591861F-1FFD-4A90-B338-9A338EF1ED83} = {D5E6F7A8-B9C0-1234-DEF0-123456789012}
+		{7DBA58D2-B3EC-4644-8588-5F811A87550B} = {2768655E-BC90-0626-C81E-7E4E3E31A59C}
 	EndGlobalSection
 EndGlobal
