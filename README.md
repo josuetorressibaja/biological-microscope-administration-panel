@@ -13,6 +13,7 @@ publishes them, and anyone can then put them under the microscope.
 | Address | What it is | Who it is for |
 |---|---|---|
 | `/` | Virtual microscope: public catalog and viewer | Students, no account needed |
+| `/acerca` | What the project is and how it is built | Visitors |
 | `/admin` | Administration panel | Laboratory staff |
 | `/swagger` | REST API documentation | Developers |
 
@@ -29,7 +30,11 @@ official UCR site.
 
 **Live class**: the teacher's microscope, and a student's phone following it.
 
-![Live class: teacher and student](docs/screenshots/live-class.jpg)
+![Live class: teacher and student](Microscope.Web/wwwroot/live-class.webp)
+
+**Usage**: what the lab learns about the slides it publishes (made-up numbers).
+
+![Usage page](docs/screenshots/usage.jpg)
 
 ## Features
 
@@ -59,6 +64,8 @@ official UCR site.
 - **Annotations**: click on an image to point out a structure, name it and explain it. The list order is
   the tour order.
 - **Start a live class** on any published slide, as an admin or a guest.
+- **Usage**: slides opened per day, most used objectives, and which published slides nobody opens. Only
+  daily totals are stored: no accounts, addresses or cookies.
 - **Draft / published slides**, and an anonymous, cached **public API** that exposes only the
   published ones, for the virtual microscope.
 - **Authentication and roles**: JWT bearer tokens issued by ASP.NET Core Identity. *Admins* can
@@ -79,7 +86,8 @@ official UCR site.
 | Live classes | SignalR (typed hub on the server, .NET client in WebAssembly) |
 | Panel | Blazor WebAssembly, MudBlazor |
 | Database | PostgreSQL 17 |
-| Tests | xUnit, Moq, EF Core SQLite in-memory, bUnit, WebApplicationFactory + Testcontainers (over 500 tests) |
+| Tests | xUnit, Moq, EF Core SQLite in-memory, bUnit, WebApplicationFactory + Testcontainers (over 600 tests) |
+| Observability | OpenTelemetry (traces, metrics, logs over OTLP), .NET Aspire for development |
 | Delivery | Docker, GitHub Actions, Render, Electron |
 
 ## Architecture
@@ -97,6 +105,8 @@ Backend.DependencyInjection  → wires all layers together
 
 Microscope.Web               → public pages rendered on the server: catalog, slide page
 Microscope.Client            → WebAssembly viewer: optics (pure C#), component, OpenSeadragon wrapper
+
+AppHost                      → .NET Aspire: the whole system for development
 
 Frontend                     → Blazor WASM host of the panel
 Frontend.Presentation        → pages, dialogs, layout, theme
@@ -129,6 +139,11 @@ Highlights:
   one, and joining halfway or reconnecting needs no special case. The teacher's view is sent at most ten
   times per second. Classes live in memory: a restart ends them, and running more than one instance would
   need a shared store and a SignalR backplane.
+- **One trace follows an image from upload to first view.** The upload's trace context is stored with the
+  image, so the background processing and the first time someone opens it in the microscope join the same
+  trace, even days and restarts later.
+- **Usage is counted with atomic upserts**, so a whole class opening a slide at once loses no counts. The
+  endpoint is anonymous and only accepts published images; the numbers are a guide, not an audited figure.
 - **The optics and lessons are plain C#** (scale, ruler, focus, stage position, tour, practice) and unit tested. The
   JavaScript module only moves the image and reports what is on screen.
 - **One host, no CORS**: the API lives under `/api`, the panel under `/admin` and the microscope at the
@@ -155,7 +170,19 @@ Local test accounts (defined in `docker-compose.yml` and `appsettings.Developmen
 
 ### Development
 
-Requirements: .NET 9 SDK and Docker (for PostgreSQL).
+Requirements: .NET 9 SDK and Docker.
+
+```bash
+dotnet run --project AppHost
+```
+
+[.NET Aspire](https://aspire.dev) starts PostgreSQL, MinIO, the API with the microscope
+(http://localhost:5138) and the panel (http://localhost:5200/admin/), loads the sample collection, and
+prints the link to its dashboard, with the logs, metrics and traces of everything:
+
+![Trace of an image upload and its processing](docs/screenshots/trace.jpg)
+
+Or start only what you need, storing the images on disk:
 
 ```bash
 docker compose up -d db
@@ -200,6 +227,7 @@ values of the `Auth__Admin__Email` / `Auth__Admin__Password` environment variabl
 | `Storage__S3__ServiceUrl`, `Storage__S3__Bucket`, `Storage__S3__AccessKey`, `Storage__S3__SecretKey` | S3-compatible bucket for images. Set all four, or none to use the local disk (`wwwroot/uploads`) |
 | `Auth__Admin__Email`, `Auth__Admin__Password` | Admin account created on startup if it doesn't exist |
 | `Auth__DemoViewer__Email`, `Auth__DemoViewer__Password` | Read-only account; enables the *Entrar como visitante* button |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Where to send traces, metrics and logs. Unset, nothing is collected. The other standard `OTEL_*` variables apply too |
 | `ApiBaseUrl` (frontend) | API origin; empty means "same origin as the panel" |
 
 ## Deployment
@@ -208,7 +236,8 @@ values of the `Auth__Admin__Email` / `Auth__Admin__Password` environment variabl
 database (e.g. [Neon](https://neon.tech) free tier or Render Postgres) and set
 `ConnectionStrings__DefaultConnection` to it in Npgsql format, adding `SSL Mode=Require`.
 Render asks for the admin email and password when the blueprint is created, and generates the
-JWT key and the demo viewer's password itself.
+JWT key and the demo viewer's password itself. On the free plan the service sleeps when idle, so the
+first visit after a while takes up to a minute to load.
 
 Without a bucket, images are stored on the container's disk. On hosts without a persistent disk (like
 Render's free plan) they are lost on redeploy; the catalog data in PostgreSQL is not. To keep them,

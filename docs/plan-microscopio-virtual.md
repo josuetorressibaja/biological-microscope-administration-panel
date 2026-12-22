@@ -149,6 +149,10 @@ la aplicación se reinicia, y duran 30 minutos sin quien las guía.
   arquitectura, enlaces al visor, al panel (acceso de visitante) y a Swagger, y un GIF de la
   clase en vivo.
 
+*Implementado así en la Fase 6:* las métricas son totales por día, sin datos de quién entra. La
+presentación está en `/acerca`, y la portada sigue siendo la colección. El aviso de la primera carga
+lenta quedó en el README: cuando alguien logra ver la página, el servidor ya despertó.
+
 **Total estimado: 8–10 semanas** a medio tiempo. Al terminar la Fase 3 ya hay algo muy
 mostrable; las Fases 4–6 lo convierten en un producto.
 
