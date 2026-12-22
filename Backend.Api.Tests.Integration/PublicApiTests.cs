@@ -34,8 +34,8 @@ public class PublicApiTests(ApiFactory api)
         var admin = api.AdminClient();
         var slide = await TestData.CreateSlideWithParentsAsync(admin);
         (await admin.PutAsJsonAsync($"/api/slides/{slide.Id}", new { description = "Desc", stain = "Gram" })).EnsureSuccessStatusCode();
-        var image = await (await admin.PostAsync($"/api/slides/{slide.Id}/images",
-            TestData.ImageForm(1, objective: "40", micronsPerPixel: "0.25"))).ReadAsync<ImageResponse>();
+        var image = await TestData.UploadAndProcessAsync(admin, slide.Id,
+            TestData.ImageForm(1, objective: "40", micronsPerPixel: "0.25"));
         await PublishAsync(admin, slide.Id);
         var anonymous = api.CreateClient();
 
@@ -43,9 +43,10 @@ public class PublicApiTests(ApiFactory api)
         var summary = Assert.Single(await ListSlidesAsync(anonymous), s => s.Id == slide.Id);
 
         Assert.Equal("Gram", detail!.Stain);
-        Assert.Equal([new PublicImageResponse(image.Id, image.FileUrl, 40, 0.25m)], detail.Images);
+        Assert.Equal([new PublicImageResponse(
+            image.Id, $"/media/{image.Id}/tiles.dzi", $"/media/{image.Id}/thumbnail.jpg", 1, 1, 40, 0.25m)], detail.Images);
         Assert.Equal([40], summary.Objectives);
-        Assert.Equal(image.FileUrl, summary.CoverUrl);
+        Assert.Equal(image.ThumbnailUrl, summary.CoverUrl);
     }
 
     [Fact]
@@ -83,7 +84,7 @@ public class PublicApiTests(ApiFactory api)
     {
         var admin = api.AdminClient();
         var slide = await TestData.CreateSlideWithParentsAsync(admin);
-        var image = await (await admin.PostAsync($"/api/slides/{slide.Id}/images", TestData.ImageForm(1))).ReadAsync<ImageResponse>();
+        var image = await TestData.UploadAndProcessAsync(admin, slide.Id, TestData.ImageForm(1));
         await PublishAsync(admin, slide.Id);
         var anonymous = api.CreateClient();
         await anonymous.GetAsync($"/api/public/slides/{slide.Id}");
