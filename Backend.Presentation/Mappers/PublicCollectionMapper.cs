@@ -29,7 +29,8 @@ public static class PublicCollectionMapper
             ReadyImages(slide)
                 .Select(i => new PublicImageResponse(i.Id,
                     MediaRoutes.UrlOf(i.Id, MediaRoutes.Tiles), MediaRoutes.UrlOf(i.Id, MediaRoutes.Thumbnail),
-                    i.Width!.Value, i.Height!.Value, i.Objective?.Value, i.MicronsPerPixel?.Value))
+                    i.Width!.Value, i.Height!.Value, i.Objective?.Value, i.MicronsPerPixel?.Value,
+                    i.Annotations.OrderBy(a => a.Position).Select(AnnotationMapper.ToResponse).ToList()))
                 .ToList());
 
     // Images still being processed, or that failed, have nothing to show yet.

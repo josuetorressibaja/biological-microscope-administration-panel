@@ -58,7 +58,9 @@ internal sealed class EfSlideRepository(AppDbContext context) : ISlideRepository
     public Task<List<Slide>> ListPublishedAsync() => PublishedSlides().ToListAsync();
 
     public Task<Slide?> ReadPublishedAsync(int id) =>
-        PublishedSlides().FirstOrDefaultAsync(s => s.Id == id);
+        PublishedSlides()
+            .Include(s => s.Images).ThenInclude(i => i.Annotations)
+            .FirstOrDefaultAsync(s => s.Id == id);
 
     private IQueryable<Slide> PublishedSlides() =>
         context.Slides.AsNoTracking()

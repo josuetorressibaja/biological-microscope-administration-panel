@@ -47,6 +47,9 @@ public class Image
     /// <summary>Slide this image belongs to. Populated by EF Core via Include.</summary>
     public Slide Slide { get; private set; } = null!;
 
+    /// <summary>Structures pointed out on the image. Populated by EF Core via Include.</summary>
+    public ICollection<Annotation> Annotations { get; } = [];
+
     /// <summary>Constructor for reconstruction from the database.</summary>
     public Image(int id, ImageUrl fileUrl, ImageFileName fileName, ImageOrder order,
         DateTime uploadedAt, int slideId)
