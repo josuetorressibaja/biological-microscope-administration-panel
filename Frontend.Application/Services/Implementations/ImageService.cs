@@ -10,5 +10,7 @@ internal class ImageService(IImageRepository repository) : IImageService
         repository.UploadAsync(slideId, fileStream, fileName, order, calibration);
     public Task<ImageDto> UpdateOrderAsync(int id, UpdateImageOrderDto dto) => repository.UpdateOrderAsync(id, dto);
     public Task<ImageDto> UpdateCalibrationAsync(int id, UpdateImageCalibrationDto dto) => repository.UpdateCalibrationAsync(id, dto);
+    public Task ReprocessAsync(int id) => repository.ReprocessAsync(id);
+    public Task<string> GetMediaTokenAsync() => repository.GetMediaTokenAsync();
     public Task DeleteAsync(int id) => repository.DeleteAsync(id);
 }

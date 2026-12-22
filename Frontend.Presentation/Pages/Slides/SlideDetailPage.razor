@@ -9,6 +9,7 @@
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
 @inject IConfiguration Configuration
+@implements IDisposable
 
 <PageTitle>Detalle de Lámina</PageTitle>
 
@@ -104,7 +105,7 @@ else
         }
         <MudDropContainer T="ImageDto" @ref="_dropContainer" Items="_images"
                           ItemsSelector="@((item, zone) => true)"
-                          ItemIsDisabled="@((ImageDto _) => !_canEdit)"
+                          ItemDisabled="@((ImageDto _) => !_canEdit)"
                           ItemDropped="OnImageDropped">
             <ChildContent>
                 <MudDropZone T="ImageDto" Identifier="images" AllowReorder="@_canEdit"
@@ -112,9 +113,28 @@ else
             </ChildContent>
             <ItemRenderer>
                 <MudCard Style="@($"width: 250px; cursor: {(_canEdit ? "grab" : "default")};")">
-                    <MudCardMedia Image="@ResolveImageUrl(context.FileUrl)" Height="200" />
+                    @if (context.ThumbnailUrl is not null)
+                    {
+                        <MudCardMedia Image="@ResolveMediaUrl(context.ThumbnailUrl)" Height="200" />
+                    }
+                    else
+                    {
+                        <MudStack AlignItems="AlignItems.Center" Justify="Justify.Center" Class="pa-4 mud-background-gray"
+                                  Style="height: 200px;">
+                            @if (context.HasFailed)
+                            {
+                                <MudIcon Icon="@Icons.Material.Filled.BrokenImage" Color="Color.Error" Size="Size.Large" />
+                                <MudText Typo="Typo.body2" Align="Align.Center">@DescribeError(context.ProcessingError)</MudText>
+                            }
+                            else
+                            {
+                                <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+                                <MudText Typo="Typo.body2">Procesando…</MudText>
+                            }
+                        </MudStack>
+                    }
                     <MudCardContent>
-                        <MudText Typo="Typo.body2">@context.FileName</MudText>
+                        <MudText Typo="Typo.body2" Style="overflow-wrap: anywhere;">@context.FileName</MudText>
                         <MudChip T="string" Size="Size.Small" Color="Color.Primary">Orden: @context.Order</MudChip>
                         @if (context.Objective is not null)
                         {
@@ -133,6 +153,14 @@ else
                                                aria-label="Objetivo y calibración"
                                                OnClick="@(() => EditCalibration(context))" />
                             </MudTooltip>
+                            @if (context.HasFailed)
+                            {
+                                <MudTooltip Text="Reintentar el procesamiento">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Refresh" Color="Color.Primary"
+                                                   aria-label="Reintentar el procesamiento"
+                                                   OnClick="@(() => ReprocessImage(context))" />
+                                </MudTooltip>
+                            }
                             <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error"
                                            OnClick="@(() => DeleteImage(context))" />
                         </MudCardActions>
@@ -162,27 +190,66 @@ else
     private List<ImageDto> _images = [];
     private MudDropContainer<ImageDto>? _dropContainer;
 
-    private string ResolveImageUrl(string fileUrl)
+    private string _mediaToken = "";
+    private bool _polling;
+    private readonly CancellationTokenSource _disposed = new();
+
+    private string ResolveMediaUrl(string path)
     {
-        // On Unix runtimes (incl. WASM) "/uploads/x.png" parses as an absolute file:// URI,
-        // so only treat real web URLs as already-absolute.
-        if (Uri.TryCreate(fileUrl, UriKind.Absolute, out var uri) &&
-            (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
-        {
-            return fileUrl;
-        }
-        var encodedPath = string.Join('/', fileUrl.Split('/').Select(Uri.EscapeDataString));
         var baseUrl = (Configuration["ApiBaseUrl"] ?? "http://localhost:5138/").TrimEnd('/');
-        return $"{baseUrl}{encodedPath}";
+        return $"{baseUrl}{path}?token={_mediaToken}";
     }
 
+    private static string DescribeError(string? error) => error switch
+    {
+        "InvalidImage" => "El archivo está dañado o no es una imagen compatible.",
+        "TooLarge" => "La imagen tiene demasiados píxeles.",
+        "FileMissing" => "El archivo original ya no existe. Elimínela y vuelva a subirla.",
+        _ => "No se pudo procesar la imagen.",
+    };
+
     protected override Task OnInitializedAsync() => Load();
+
+    // Mientras haya imágenes en proceso se consulta su estado, sin recargar el resto de la página.
+    private async Task PollWhileProcessing()
+    {
+        if (_polling) return;
+        _polling = true;
+        try
+        {
+            while (_images.Any(i => i.IsProcessing))
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), _disposed.Token);
+                var latest = (await ImageService.ListBySlideAsync(Id)).ToDictionary(i => i.Id);
+                // Solo avanza las que estaban en proceso, para no pisar un cambio de orden en curso.
+                _images = _images.Select(i => i.IsProcessing ? latest.GetValueOrDefault(i.Id, i) : i).ToList();
+                StateHasChanged();
+                _dropContainer?.Refresh();
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Snackbar.Add($"No se pudo consultar el estado de las imágenes: {ex.Message}", Severity.Warning); }
+        finally { _polling = false; }
+    }
+
+    public void Dispose() => _disposed.Cancel();
+
+    private async Task ReprocessImage(ImageDto image)
+    {
+        try
+        {
+            await ImageService.ReprocessAsync(image.Id);
+            await Load();
+        }
+        catch (Exception ex) { Snackbar.Add($"Error al reintentar: {ex.Message}", Severity.Error); }
+    }
 
     private async Task Load()
     {
         _loading = true;
         try
         {
+            _mediaToken = await ImageService.GetMediaTokenAsync();
             _slide = await SlideService.FindByIdAsync(Id);
             _images = _slide?.Images.OrderBy(i => i.Order).ToList() ?? [];
             _box = _slide is null ? null : await BoxService.FindByIdAsync(_slide.BoxId);
@@ -195,6 +262,7 @@ else
             StateHasChanged();
             _dropContainer?.Refresh();
         }
+        _ = PollWhileProcessing();
     }
 
     private async Task EditSlide()
@@ -273,7 +341,7 @@ else
                 await stream.CopyToAsync(ms);
                 ms.Position = 0;
                 await ImageService.UploadAsync(_slide.Id, ms, upload.File.Name, nextOrder, upload.Calibration);
-                Snackbar.Add("Imagen subida correctamente.", Severity.Success);
+                Snackbar.Add("Imagen subida; se está procesando.", Severity.Success);
                 await Load();
             }
             catch (Exception ex) { Snackbar.Add($"Error al subir imagen: {ex.Message}", Severity.Error); }

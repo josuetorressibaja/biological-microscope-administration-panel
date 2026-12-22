@@ -6,7 +6,9 @@ internal record BoxResponse(int Id, int Number, string Name, int GroupId);
 internal record SlideResponse(int Id, string Code, string Name, int BoxId, string? Description, string? Observations, string? Stain, bool IsPublished);
 internal record SlideDetailResponse(int Id, string Code, string Name, int BoxId, string? Description, string? Observations, List<ImageResponse> Images, string? Stain, bool IsPublished);
 internal record PagedSlidesResponse(List<SlideResponse> Items, int TotalCount, int Page, int PageSize);
-internal record ImageResponse(int Id, string FileUrl, string FileName, int Order, DateTime UploadedAt, int SlideId, int? Objective, decimal? MicronsPerPixel);
+internal record ImageResponse(int Id, string FileUrl, string FileName, int Order, DateTime UploadedAt, int SlideId, int? Objective, decimal? MicronsPerPixel,
+    string Status, string? ProcessingError, string? ThumbnailUrl, int? Width, int? Height);
+internal record MediaTokenResponse(string Token, DateTime ExpiresAtUtc);
 
 // Request bodies sent to the backend.
 internal record CreateGroupRequest(string Name);

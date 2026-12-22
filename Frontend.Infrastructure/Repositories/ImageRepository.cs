@@ -7,7 +7,10 @@ namespace UCR.EB.BioMicroscopeAdmin.Frontend.Infrastructure.Repositories;
 internal sealed class ImageRepository(BioMicroscopeApiClient client) : IImageRepository
 {
     internal static ImageDto Map(ImageResponse i) =>
-        new(i.Id, i.FileUrl, i.FileName, i.Order, i.UploadedAt, i.SlideId, i.Objective, i.MicronsPerPixel);
+        new(i.Id, i.FileUrl, i.FileName, i.Order, i.UploadedAt, i.SlideId, i.Objective, i.MicronsPerPixel,
+            i.Status, i.ProcessingError, i.ThumbnailUrl, i.Width, i.Height);
+
+    private MediaTokenResponse? _mediaToken;
 
     public async Task<List<ImageDto>> ListBySlideAsync(int slideId)
     {
@@ -30,6 +33,16 @@ internal sealed class ImageRepository(BioMicroscopeApiClient client) : IImageRep
 
     public async Task<ImageDto> UpdateCalibrationAsync(int id, UpdateImageCalibrationDto dto) =>
         Map(await client.UpdateImageCalibrationAsync(id, new UpdateImageCalibrationRequest(dto.Objective, dto.MicronsPerPixel)));
+
+    public Task ReprocessAsync(int id) => client.ReprocessImageAsync(id);
+
+    public async Task<string> GetMediaTokenAsync()
+    {
+        // Reusing the token keeps image URLs stable, so the browser can cache them.
+        if (_mediaToken is null || _mediaToken.ExpiresAtUtc < DateTime.UtcNow.AddMinutes(10))
+            _mediaToken = await client.CreateMediaTokenAsync();
+        return _mediaToken.Token;
+    }
 
     public Task DeleteAsync(int id) => client.DeleteImageAsync(id);
 }
