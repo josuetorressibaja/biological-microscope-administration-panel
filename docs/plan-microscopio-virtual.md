@@ -113,6 +113,10 @@ Hoy cada lámina tiene hasta 6 imágenes con un "orden" que no dice nada. Se cam
     (lámina + objetivo + posición).
 - Ficha de la lámina con descripción, observaciones y tinción, tal como se cargaron en el panel.
 
+*Implementado así en la Fase 3:* el microscopio y el panel los sirve el mismo `Backend.Api` (`/` y
+`/admin`), así que hay un solo servicio y no hace falta CORS. Las láminas de ejemplo usan imágenes
+sintéticas dibujadas a escala, señaladas como tales, mientras no haya fotos con permiso.
+
 ### Fase 4: Herramientas de docencia (1–1,5 semanas)
 - **Anotaciones.** Desde el panel, el profesor marca estructuras sobre la imagen (por ejemplo
   "heterocisto") con un texto. En el visor aparecen como capa activable.
@@ -144,13 +148,12 @@ mostrable; las Fases 4–6 lo convierten en un producto.
 
 | Pieza | Dónde | Costo |
 |---|---|---|
-| Backend.Api (+ worker en proceso, + panel en `/admin`) | Render (Docker) | Gratis |
-| Microscope.Web | Render (Docker), segundo servicio | Gratis |
+| Backend.Api (+ worker en proceso, + microscopio en `/`, + panel en `/admin`) | Render (Docker) | Gratis |
 | PostgreSQL | Neon | Gratis |
 | Imágenes y *tiles* | Cloudflare R2 (bucket privado, servido por la API en `/media`) | Gratis hasta 10 GB |
 | DNS y TLS | Cloudflare (lo que ya usás) | Gratis |
 
-En el plan gratuito de Render los servicios se duermen. Para una demo está bien, pero conviene
+En el plan gratuito de Render el servicio se duerme. Para una demo está bien, pero conviene
 que la landing avise "la primera carga puede tardar unos segundos".
 
 ---
@@ -159,9 +162,8 @@ que la landing avise "la primera carga puede tardar unos segundos".
 
 - **Imágenes reales.** El valor del microscopio depende de tener buenas fotos en 2–4 objetivos
   por lámina. Hay que confirmar con la Escuela si existen y si se pueden publicar.
-- **Panel en `/admin` vs. subdominio.** Servir dos apps Blazor WASM desde el mismo host requiere
-  ajustar el `base href` del panel. La alternativa es `admin.tudominio.com` como servicio aparte.
-  Recomiendo `/admin` para que todo sea un solo producto.
+- **Panel en `/admin` vs. subdominio.** Decidido en la Fase 3: `/admin`, para que todo sea un solo
+  producto.
 - **Simulación vs. escaneo real.** El "enfoque" es simulado (desenfoque CSS). Un microscopio
   virtual de verdad usa imágenes escaneadas en varios planos focales (*z-stacks*). El modelo de la
   Fase 1 puede crecer a `FocalPlane` si algún día hay escáner.

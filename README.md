@@ -1,21 +1,43 @@
-# Biological Microscope Administration Panel
+# Virtual Microscope and Administration Panel
 
 [![CI](https://github.com/josuetorressibaja/biological-microscope-administration-panel/actions/workflows/ci.yml/badge.svg)](https://github.com/josuetorressibaja/biological-microscope-administration-panel/actions/workflows/ci.yml)
 ![.NET 9](https://img.shields.io/badge/.NET-9.0-512BD4)
-![Blazor WASM](https://img.shields.io/badge/Blazor-WebAssembly-512BD4)
+![Blazor](https://img.shields.io/badge/Blazor-SSR%20%2B%20WebAssembly-512BD4)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-336791)
 
-A management panel for the slide collection of the **Escuela de Biología, Universidad de Costa Rica (UCR)**.
-It catalogs the physical microscope slides of a teaching collection (biological groups, boxes,
-slides) and up to six microscope images per slide, feeding a virtual microscope used in class.
+A **virtual microscope** that runs in the browser, and the **panel** a laboratory uses to feed it. It is
+modeled on the teaching slide collection of the Escuela de Biología, Universidad de Costa Rica (UCR):
+the lab catalogs its physical slides (groups, boxes, slides), uploads up to six images of each and
+publishes them, and anyone can then put them under the microscope.
 
-The UI is in Spanish (it is built for UCR staff); the code and API are in English.
+| Address | What it is | Who it is for |
+|---|---|---|
+| `/` | Virtual microscope: public catalog and viewer | Students, no account needed |
+| `/admin` | Administration panel | Laboratory staff |
+| `/swagger` | REST API documentation | Developers |
 
-![Slides list](docs/screenshots/slides.jpg)
+The UI is in Spanish; the code and API are in English. This is an academic portfolio project, not an
+official UCR site.
 
-<p align="center"><img src="docs/screenshots/login.png" alt="Login" width="420"></p>
+![Virtual microscope: Spirogyra at 40x, measured with the ruler](docs/screenshots/microscope.jpg)
+
+| Public catalog | Administration panel |
+|---|---|
+| ![Catalog](docs/screenshots/catalog.jpg) | ![Slides list](docs/screenshots/slides.jpg) |
 
 ## Features
+
+### Virtual microscope
+
+- **Objective revolver** (4x, 10x, 40x, 100x): changing objective stays on the same spot of the
+  specimen, using each image's calibration.
+- **Coarse and fine focus** with a depth of field that shrinks as magnification grows, and a practice
+  mode that loses the focus so the student has to find it. Focus is simulated with blur.
+- **Scale bar and ruler** in micrometers, lamp and diaphragm, eyepiece view, full screen, touch gestures.
+- **Links to an exact view**: the address always holds the slide, objective, position and zoom.
+- Server-rendered catalog with search and filters that work without JavaScript.
+
+### Administration panel and API
 
 - CRUD for **groups → boxes → slides**, with search, box filter and server-side pagination.
 - Image upload per slide (max. 6) with drag-and-drop reordering.
@@ -29,7 +51,7 @@ The UI is in Spanish (it is built for UCR staff); the code and API are in Englis
   edit; *viewers* can only browse. A "sign in as guest" button gives read-only access for demos.
 - REST API documented with Swagger / OpenAPI (with an *Authorize* button for the token).
 - Runs three ways from the same codebase:
-  - **Web**: a single Docker image where the API also serves the Blazor SPA.
+  - **Web**: a single Docker image where the API also serves the microscope and the panel.
   - **Desktop**: Electron installer for Windows with an embedded PostgreSQL (no Docker needed).
   - **Development**: API and SPA as separate processes with hot reload.
 
@@ -39,25 +61,29 @@ The UI is in Spanish (it is built for UCR staff); the code and API are in Englis
 |---|---|
 | Backend | ASP.NET Core 9 Minimal APIs, EF Core 9, Npgsql, ASP.NET Core Identity, JWT |
 | Images | NetVips (libvips), `BackgroundService` + Channels, AWS SDK for S3 / Cloudflare R2 |
-| Frontend | Blazor WebAssembly, MudBlazor |
+| Microscope | Blazor Web App (static SSR + interactive WebAssembly), OpenSeadragon through JS interop |
+| Panel | Blazor WebAssembly, MudBlazor |
 | Database | PostgreSQL 17 |
-| Tests | xUnit, Moq, EF Core SQLite in-memory, WebApplicationFactory + Testcontainers (nearly 500 tests) |
+| Tests | xUnit, Moq, EF Core SQLite in-memory, bUnit, WebApplicationFactory + Testcontainers (over 500 tests) |
 | Delivery | Docker, GitHub Actions, Render, Electron |
 
 ## Architecture
 
-Both the backend and the frontend follow **Clean Architecture**, each split into its own projects
+Both the backend and the panel (`Frontend.*`) follow **Clean Architecture**, each split into its own projects
 so dependencies only point inwards:
 
 ```
-Backend.Api                  → host: config, middleware, migrations, static SPA hosting
+Backend.Api                  → host: config, middleware, migrations, hosting of both sites
 Backend.Presentation         → Minimal API endpoints, handlers, DTOs, mappers
 Backend.Application          → use-case services
 Backend.Domain               → entities, value objects, repository interfaces, domain exceptions
 Backend.Infrastructure       → EF Core DbContext, repositories, file storage, image worker, Identity + JWT
 Backend.DependencyInjection  → wires all layers together
 
-Frontend                     → Blazor WASM host
+Microscope.Web               → public pages rendered on the server: catalog, slide page
+Microscope.Client            → WebAssembly viewer: optics (pure C#), component, OpenSeadragon wrapper
+
+Frontend                     → Blazor WASM host of the panel
 Frontend.Presentation        → pages, dialogs, layout, theme
 Frontend.Application         → services and DTOs used by the pages
 Frontend.Domain              → client-side entities and validation
@@ -82,8 +108,10 @@ Highlights:
 - **Files are served by the API** under `/media/{id}/...`, so drafts stay private: thumbnails and tiles
   of published slides are public and cacheable by a CDN for one hour, and everything else needs a
   short-lived media token that only works for images.
-- The API is served under **`/api`**, so the SPA owns every other route and deep links / page
-  reloads work when both are hosted from the same origin.
+- **The optics are plain C#** (scale, ruler, focus, stage position, shareable links) and unit tested. The
+  JavaScript module only moves the image and reports what is on screen.
+- **One host, no CORS**: the API lives under `/api`, the panel under `/admin` and the microscope at the
+  root, so deep links and page reloads work in all of them and one free instance runs everything.
 
 ## Running it
 
@@ -93,8 +121,9 @@ Highlights:
 docker compose up --build
 ```
 
-Open http://localhost:8080. The database starts with a sample collection
-(`SeedDemoData=true`). Swagger is at http://localhost:8080/swagger.
+Open http://localhost:8080 for the microscope and http://localhost:8080/admin for the panel. The
+database starts with a sample collection (`SeedDemoData=true`). Its images are **synthetic**: they are
+drawn to scale by `Scripts/generate_demo_images.py`, they are not photographs.
 
 Local test accounts (defined in `docker-compose.yml` and `appsettings.Development.json`):
 
@@ -109,8 +138,8 @@ Requirements: .NET 9 SDK and Docker (for PostgreSQL).
 
 ```bash
 docker compose up -d db
-dotnet run --project Backend.Api      # API on http://localhost:5138
-dotnet run --project Frontend         # SPA (uses ApiBaseUrl from Frontend/wwwroot/appsettings.json)
+dotnet run --project Backend.Api      # API and microscope on http://localhost:5138
+dotnet run --project Frontend         # panel, under /admin/ (uses ApiBaseUrl from Frontend/wwwroot/appsettings.json)
 ```
 
 Migrations run automatically on startup.
@@ -121,11 +150,12 @@ Migrations run automatically on startup.
 dotnet test
 ```
 
-- **Unit tests** (`*.Tests.Unit`): domain rules, services, handlers, repositories on in-memory SQLite.
+- **Unit tests** (`*.Tests.Unit`): domain rules, services, handlers, repositories on in-memory SQLite,
+  the optics, and the viewer component with bUnit.
 - **Integration tests** (`Backend.Api.Tests.Integration`): boot the whole API with
   `WebApplicationFactory` against a throwaway PostgreSQL 17 container (Testcontainers), and test it
-  over HTTP: authentication, the role matrix, catalog CRUD, cascades, the public API and its cache, and the image
-  pipeline from upload to cleanup, both on local disk and on an S3 bucket (MinIO container).
+  over HTTP: authentication, the role matrix, catalog CRUD, cascades, the public API and its cache, the
+  microscope pages, and the image pipeline from upload to cleanup, both on local disk and on an S3 bucket (MinIO container).
   They need Docker running.
 
 ### Desktop (Windows)
@@ -134,7 +164,7 @@ dotnet test
 ./Scripts/build-desktop.ps1
 ```
 
-Produces an NSIS installer in `Electron/dist` that bundles the API, the SPA and an embedded PostgreSQL.
+Produces an NSIS installer in `Electron/dist` that bundles the API, the panel, the microscope and an embedded PostgreSQL.
 On first launch it creates a local admin account (`admin@biomicroscopio.local` / `Admin1234`, or the
 values of the `Auth__Admin__Email` / `Auth__Admin__Password` environment variables).
 
@@ -143,13 +173,13 @@ values of the `Auth__Admin__Email` / `Auth__Admin__Password` environment variabl
 | Setting | Purpose |
 |---|---|
 | `ConnectionStrings__DefaultConnection` | Npgsql connection string (`Host=...;Database=...;Username=...;Password=...`) |
-| `SeedDemoData` | `true` loads a sample collection when the database is empty |
+| `SeedDemoData` | `true` loads a sample collection when the database is empty, and restores its images if storage lost them |
 | `DisableHttpsRedirect` | `true` when TLS is terminated by a proxy or not used (Docker, Electron) |
 | `Jwt__Key` | Token signing key, at least 32 bytes. If unset a random key is used and sessions end on restart |
 | `Storage__S3__ServiceUrl`, `Storage__S3__Bucket`, `Storage__S3__AccessKey`, `Storage__S3__SecretKey` | S3-compatible bucket for images. Set all four, or none to use the local disk (`wwwroot/uploads`) |
 | `Auth__Admin__Email`, `Auth__Admin__Password` | Admin account created on startup if it doesn't exist |
 | `Auth__DemoViewer__Email`, `Auth__DemoViewer__Password` | Read-only account; enables the *Entrar como visitante* button |
-| `ApiBaseUrl` (frontend) | API origin; empty means "same origin as the SPA" |
+| `ApiBaseUrl` (frontend) | API origin; empty means "same origin as the panel" |
 
 ## Deployment
 
@@ -164,6 +194,10 @@ Render's free plan) they are lost on redeploy; the catalog data in PostgreSQL is
 create a [Cloudflare R2](https://developers.cloudflare.com/r2/) bucket (it can stay private), an API
 token with *Object Read & Write* on it, and set the `Storage__S3__*` variables. The service URL is
 `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`.
+
+## Credits
+
+The viewer uses [OpenSeadragon](https://openseadragon.github.io/) (BSD-3-Clause).
 
 ## Team
 
