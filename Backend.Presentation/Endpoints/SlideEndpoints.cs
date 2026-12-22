@@ -17,6 +17,8 @@ public static class SlideEndpoints
         builder.MapGet("/boxes/{id}/slides", ListSlidesByBoxHandler.HandleAsync);
         builder.MapPut("/slides/{id}", UpdateSlideHandler.HandleAsync)
             .RequireAuthorization(AuthPolicies.CanEdit);
+        builder.MapPut("/slides/{id}/publication", UpdateSlidePublicationHandler.HandleAsync)
+            .RequireAuthorization(AuthPolicies.CanEdit);
         builder.MapDelete("/slides/{id}", DeleteSlideHandler.HandleAsync)
             .RequireAuthorization(AuthPolicies.CanEdit);
         return builder;

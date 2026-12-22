@@ -9,7 +9,7 @@ using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Mappers;
 
 namespace UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Handlers.Slides;
 
-/// <summary>Handles PUT /slides/{id} — updates a slide's description and observations (RF-3).</summary>
+/// <summary>Handles PUT /slides/{id} — updates a slide's description, observations and stain (RF-3).</summary>
 public static class UpdateSlideHandler
 {
     public static async Task<Results<Ok<SlideResponse>, BadRequest<ErrorResponse>, NotFound<string>>> HandleAsync(

@@ -16,6 +16,8 @@ public static class ImageEndpoints
         builder.MapGet("/slides/{id}/images", ListImagesBySlideHandler.HandleAsync);
         builder.MapPut("/images/{id}", UpdateImageOrderHandler.HandleAsync)
             .RequireAuthorization(AuthPolicies.CanEdit);
+        builder.MapPut("/images/{id}/calibration", UpdateImageCalibrationHandler.HandleAsync)
+            .RequireAuthorization(AuthPolicies.CanEdit);
         builder.MapDelete("/images/{id}", DeleteImageHandler.HandleAsync)
             .RequireAuthorization(AuthPolicies.CanEdit);
         return builder;
