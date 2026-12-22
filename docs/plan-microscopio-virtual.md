@@ -59,6 +59,9 @@ Cada fase usa una pieza de .NET que se pide en ofertas de trabajo, aplicada a un
   implementación `R2FileStorageService`, y eso resuelve que en Render (gratis) las imágenes se
   pierdan en cada redeploy. Como tu dominio ya está en Cloudflare, los *tiles* se sirven desde
   `cdn.tudominio.com` sin costo de salida.
+  *Implementado así en la Fase 2:* el bucket es privado y la API sirve los archivos en `/media/{id}/...`,
+  para que los borradores no sean accesibles por URL. Las respuestas públicas se pueden cachear, así
+  que el proxy de Cloudflare delante de la app cumple el papel de CDN sin un subdominio aparte.
 - **Visor.** Un proyecto nuevo, `Microscope.Web`: Blazor Web App con páginas de catálogo
   renderizadas en servidor (rápidas y buenas para SEO) y el visor como componente WebAssembly
   interactivo.
@@ -88,13 +91,14 @@ Hoy cada lámina tiene hasta 6 imágenes con un "orden" que no dice nada. Se cam
   publicar no debe ser visible de forma anónima.
 
 ### Fase 2: Pipeline de imágenes (1–1,5 semanas)
-- Al subir una imagen se guarda el original, se encola un `ImageJob` y se responde de inmediato
-  con `Status = Processing`.
+- Al subir una imagen se guarda el original, queda en cola y se responde de inmediato con
+  `Status = Processing`. La cola es la propia base de datos (un `Channel` solo despierta al worker),
+  para no perder trabajos si el servicio se reinicia.
 - El worker usa NetVips para generar la pirámide **Deep Zoom (DZI)** y una miniatura, las sube a
   R2 y marca `Ready` (o `Failed`, con el error y reintento).
 - El panel muestra el estado de cada imagen.
-- Al borrar una lámina o un grupo en cascada se borran también sus archivos en R2. Hoy quedan
-  huérfanos.
+- Al borrar una lámina o un grupo en cascada se borran también sus archivos en R2. Se
+  registran en la misma transacción (patrón outbox) y el worker los elimina.
 - Tests: integración del pipeline completo con un contenedor S3 local (MinIO vía Testcontainers).
 
 ### Fase 3: El microscopio virtual (2 semanas), la pieza estrella
@@ -143,7 +147,7 @@ mostrable; las Fases 4–6 lo convierten en un producto.
 | Backend.Api (+ worker en proceso, + panel en `/admin`) | Render (Docker) | Gratis |
 | Microscope.Web | Render (Docker), segundo servicio | Gratis |
 | PostgreSQL | Neon | Gratis |
-| Imágenes y *tiles* | Cloudflare R2 detrás de `cdn.tudominio.com` | Gratis hasta 10 GB |
+| Imágenes y *tiles* | Cloudflare R2 (bucket privado, servido por la API en `/media`) | Gratis hasta 10 GB |
 | DNS y TLS | Cloudflare (lo que ya usás) | Gratis |
 
 En el plan gratuito de Render los servicios se duermen. Para una demo está bien, pero conviene
