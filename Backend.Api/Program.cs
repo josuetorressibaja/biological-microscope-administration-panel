@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
+using UCR.EB.BioMicroscopeAdmin.Backend.Api;
 using UCR.EB.BioMicroscopeAdmin.Backend.Application.Services;
 using UCR.EB.BioMicroscopeAdmin.Backend.DependencyInjection;
 using UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Identity;
@@ -13,6 +14,7 @@ using UCR.EB.BioMicroscopeAdmin.Microscope.Web;
 Directory.CreateDirectory(Path.Combine(Directory.GetCurrentDirectory(), "wwwroot"));
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddObservability();
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
