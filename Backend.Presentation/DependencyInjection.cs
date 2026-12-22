@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using UCR.EB.BioMicroscopeAdmin.Backend.Application.Services;
 using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Caching;
 using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Endpoints;
+using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Hubs;
 using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Processing;
 using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Security;
 
@@ -18,6 +19,7 @@ public static class DependencyInjection
     /// <summary>Registers presentation layer services into the dependency injection container.</summary>
     public static IServiceCollection AddPresentationLayerServices(this IServiceCollection services)
     {
+        services.AddSignalR();
         services.AddAuthorization(AuthPolicies.Configure);
         services.AddOutputCache(PublicCollectionCache.Configure);
         services.AddSingleton<IPublicCollectionCache, PublicCollectionCache>();
@@ -47,6 +49,7 @@ public static class DependencyInjection
         // Por defecto todo requiere sesión; cada endpoint de escritura exige además rol Admin.
         var api = builder.MapGroup("/api").RequireAuthorization(AuthPolicies.CanRead);
         api.MapAuthEndpoints();
+        api.MapLiveClassEndpoints();
 
         // Cualquier escritura en el catálogo invalida la caché de la API pública y despierta al
         // worker de imágenes (hay algo que procesar o archivos que borrar).
@@ -61,6 +64,7 @@ public static class DependencyInjection
         // Lo que consume el microscopio virtual: anónimo, de solo lectura y solo láminas publicadas.
         builder.MapGroup("/api/public").AllowAnonymous().MapPublicEndpoints();
         builder.MapMediaEndpoints();
+        builder.MapHub<LiveClassHub>(LiveClassHub.Path);
         return builder;
     }
 }
