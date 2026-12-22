@@ -24,8 +24,30 @@ public class MicroscopeViewerTests : BunitContext
         module.Setup<bool>("canGoFullscreen").SetResult(true);
         _viewer = module.SetupModule("create", _ => true);
         _viewer.Setup<bool>("open", _ => true).SetResult(true);
-        _viewer.SetupVoid("setMeasuring", _ => true).SetVoidResult();
+        _viewer.SetupVoid("setTapping", _ => true).SetVoidResult();
+        _viewer.SetupVoid("focusOn", _ => true).SetVoidResult();
     }
+
+    private static readonly ViewerSlide AnnotatedSlide = Slide with
+    {
+        Images =
+        [
+            Slide.Images[0],
+            Slide.Images[1] with
+            {
+                Annotations = [new(1, "Vaina", "Capas de mucílago.", 0.25, 0.5, 0.1), new(2, "Vaina", null, 0.75, 0.5, 0.1)],
+            },
+        ],
+    };
+
+    private IRenderedComponent<MicroscopeViewer> RenderAnnotated(string query = "")
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("laminas/1" + query);
+        return Render<MicroscopeViewer>(p => p.Add(v => v.Slide, AnnotatedSlide));
+    }
+
+    private static Task ShowWholeFieldAsync(IRenderedComponent<MicroscopeViewer> viewer) =>
+        viewer.InvokeAsync(() => viewer.Instance.OnViewChanged(new Viewport(1200, 900, 2, 1200, 900)));
 
     private IRenderedComponent<MicroscopeViewer> RenderViewer(string query = "")
     {
@@ -104,8 +126,8 @@ public class MicroscopeViewerTests : BunitContext
         await viewer.InvokeAsync(() => viewer.Instance.OnViewChanged(new Viewport(1200, 900, 1, 1000, 700)));
         Button(viewer, "Regla").Click();
 
-        await viewer.InvokeAsync(() => viewer.Instance.OnMeasurePoint(1000, 900));
-        await viewer.InvokeAsync(() => viewer.Instance.OnMeasurePoint(1100, 900));
+        await viewer.InvokeAsync(() => viewer.Instance.OnTap(1000, 900));
+        await viewer.InvokeAsync(() => viewer.Instance.OnTap(1100, 900));
 
         Assert.Equal("60 µm", viewer.Find(".ruler-label").TextContent);
     }
@@ -139,5 +161,72 @@ public class MicroscopeViewerTests : BunitContext
     {
         _viewer.Setup<bool>("open", _ => true).SetResult(false);
         Assert.Contains("No se pudo cargar", RenderViewer().Find(".stage-message").TextContent);
+    }
+
+    [Fact]
+    public void WithoutAnnotations_ThereAreNoLessons() =>
+        Assert.DoesNotContain("Estructuras", RenderViewer().Markup);
+
+    [Fact]
+    public async Task ShowNames_MarksTheStructures_AndExplainsTheOneSelected()
+    {
+        var viewer = RenderAnnotated("?obj=40");
+        await ShowWholeFieldAsync(viewer);
+
+        Button(viewer, "Mostrar nombres").Click();
+        var labels = viewer.FindAll(".mark-label");
+        Assert.Equal(2, labels.Count);
+
+        labels[1].Click();
+        Assert.Contains("Capas de mucílago.", viewer.Find(".stage-note").TextContent);
+    }
+
+    [Fact]
+    public void ShowNames_OnAnImageWithoutThem_SaysWhereTheyAre()
+    {
+        var viewer = RenderAnnotated("?obj=10");
+        Button(viewer, "Mostrar nombres").Click();
+        Assert.Contains("Hay en: 40x", viewer.Markup.ReplaceLineEndings(" ").Replace("  ", ""));
+    }
+
+    [Fact]
+    public async Task Tour_OpensTheImage_AndPointsAtTheStructure()
+    {
+        var viewer = RenderAnnotated("?obj=10");
+
+        Button(viewer, "Recorrido guiado").Click();
+        await ShowWholeFieldAsync(viewer);
+
+        Assert.Equal("/media/2/tiles.dzi", LastOpened()[0]);
+        Assert.Equal([600.0, 900.0, 240.0], _viewer.Invocations["focusOn"].Last().Arguments);
+        Assert.Contains("Capas de mucílago.", viewer.Find(".lesson").TextContent);
+        Assert.Equal(2, viewer.FindAll(".mark").Count);
+
+        Button(viewer, "Terminar").Click();
+        Assert.Empty(viewer.FindAll(".lesson"));
+        Assert.Empty(viewer.FindAll(".mark"));
+    }
+
+    [Fact]
+    public async Task Practice_HidesTheAnswerUntilItIsFound()
+    {
+        var viewer = RenderAnnotated("?obj=40");
+        Button(viewer, "Mostrar nombres").Click();
+        Button(viewer, "Practicar").Click();
+        await ShowWholeFieldAsync(viewer);
+
+        Assert.Contains("Señale: Vaina", viewer.Find(".lesson").TextContent);
+        Assert.Empty(viewer.FindAll(".mark"));
+        Assert.True(Button(viewer, "10x").HasAttribute("disabled"));
+
+        await viewer.InvokeAsync(() => viewer.Instance.OnTap(1200, 100));
+        Assert.Contains("Pruebe en otro lugar", viewer.Find(".lesson .wrong").TextContent);
+
+        await viewer.InvokeAsync(() => viewer.Instance.OnTap(1800, 900));
+        Assert.Contains("¡Correcto!", viewer.Find(".lesson .right").TextContent);
+        Assert.Equal(2, viewer.FindAll(".mark").Count);
+
+        Button(viewer, "Ver resultado").Click();
+        Assert.Contains("0 de 1 al primer intento", viewer.Find(".lesson").TextContent);
     }
 }
