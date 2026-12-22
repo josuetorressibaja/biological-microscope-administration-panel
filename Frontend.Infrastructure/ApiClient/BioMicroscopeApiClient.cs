@@ -97,6 +97,10 @@ internal sealed class BioMicroscopeApiClient(HttpClient http)
     public async Task DeleteSlideAsync(int id) =>
         (await http.DeleteAsync($"api/slides/{id}")).EnsureSuccessStatusCode();
 
+    // Usage
+    public Task<UsageResponse?> GetUsageAsync(int days) =>
+        http.GetFromJsonAsync<UsageResponse>($"api/usage?days={days}");
+
     // Live classes
     public async Task<StartClassResponse> StartClassAsync(StartClassRequest body) =>
         await ReadCreatedAsync<StartClassResponse>(await http.PostAsJsonAsync("api/classes", body));

@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<IBoxRepository, BoxRepository>();
         services.AddScoped<ISlideRepository, SlideRepository>();
         services.AddScoped<IImageRepository, ImageRepository>();
+        services.AddScoped<IUsageRepository, UsageRepository>();
         services.AddScoped<IAuthRepository, AuthRepository>();
         return services;
     }
