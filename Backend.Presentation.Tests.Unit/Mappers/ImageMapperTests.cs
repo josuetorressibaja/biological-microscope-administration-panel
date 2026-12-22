@@ -27,10 +27,28 @@ public class ImageMapperTests
 
         // Assert
         Assert.Equal(image.Id, response.Id);
-        Assert.Equal(image.FileUrl.Value, response.FileUrl);
+        Assert.Equal($"/media/{image.Id}/original", response.FileUrl);
         Assert.Equal(image.FileName.Value, response.FileName);
         Assert.Equal(image.Order.Value, response.Order);
         Assert.Equal(image.SlideId, response.SlideId);
+    }
+
+    [Theory]
+    [InlineData(ImageStatus.Processing, null)]
+    [InlineData(ImageStatus.Failed, null)]
+    [InlineData(ImageStatus.Ready, "/media/21/thumbnail.jpg")]
+    public void ToResponse_HasAThumbnail_OnlyWhenReady(ImageStatus status, string? expectedUrl)
+    {
+        // Arrange
+        var image = NewImage();
+        image.Status = status;
+
+        // Act
+        var response = ImageMapper.ToResponse(image);
+
+        // Assert
+        Assert.Equal(status.ToString(), response.Status);
+        Assert.Equal(expectedUrl, response.ThumbnailUrl);
     }
 
     [Fact]

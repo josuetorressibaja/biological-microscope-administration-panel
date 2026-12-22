@@ -23,6 +23,21 @@ public class Image
     /// <summary>Calibration of the image, if known. Mutable after creation.</summary>
     public MicronsPerPixel? MicronsPerPixel { get; set; }
 
+    /// <summary>Progress of the image through the processing pipeline.</summary>
+    public ImageStatus Status { get; set; } = ImageStatus.Processing;
+
+    /// <summary>Why processing failed. Null unless <see cref="Status"/> is <see cref="ImageStatus.Failed"/>.</summary>
+    public ImageProcessingError? ProcessingError { get; set; }
+
+    /// <summary>Times processing has started since the upload or the last manual retry.</summary>
+    public int ProcessingAttempts { get; set; }
+
+    /// <summary>Width in pixels. Known once the image is ready.</summary>
+    public int? Width { get; set; }
+
+    /// <summary>Height in pixels. Known once the image is ready.</summary>
+    public int? Height { get; set; }
+
     /// <summary>UTC date and time when the image was uploaded to the system.</summary>
     public DateTime UploadedAt { get; }
 

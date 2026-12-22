@@ -154,6 +154,25 @@ public class UploadImageHandlerTests
     }
 
     [Fact]
+    public async Task HandleAsync_SavingTheRecordFails_DeletesTheStoredFile()
+    {
+        // Arrange
+        var slideService = new Mock<ISlideService>();
+        slideService.Setup(s => s.FindByIdAsync(SlideId)).ReturnsAsync(ExistingSlide());
+        var imageService = new Mock<IImageService>();
+        imageService.Setup(s => s.CreateAsync(It.IsAny<Image>())).ThrowsAsync(new InvalidOperationException("db failure"));
+        var fileStorageService = FileStorageReturning(SavedFileUrl);
+
+        // Act
+        await Assert.ThrowsAsync<InvalidOperationException>(() => UploadImageHandler.HandleAsync(
+            SlideId, NonEmptyFile().Object, ValidOrder,
+            slideService.Object, imageService.Object, fileStorageService.Object));
+
+        // Assert
+        fileStorageService.Verify(f => f.DeleteAsync(SavedFileUrl), Times.Once);
+    }
+
+    [Fact]
     public async Task HandleAsync_FileStorageReturnsUrlExceedingMaxLength_ReturnsBadRequestWithFileError()
     {
         // Arrange

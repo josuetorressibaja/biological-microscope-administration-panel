@@ -23,5 +23,9 @@ public record PublicSlideResponse(
     string BoxName,
     List<PublicImageResponse> Images);
 
-/// <summary>An image of a slide. Objective and MicronsPerPixel are null when the lab has not set them.</summary>
-public record PublicImageResponse(int Id, string Url, int? Objective, decimal? MicronsPerPixel);
+/// <summary>
+/// An image of a slide, ready to be viewed. TilesUrl is a Deep Zoom (DZI) descriptor. Objective and
+/// MicronsPerPixel are null when the lab has not set them.
+/// </summary>
+public record PublicImageResponse(
+    int Id, string TilesUrl, string ThumbnailUrl, int Width, int Height, int? Objective, decimal? MicronsPerPixel);

@@ -26,17 +26,25 @@ public static class PublicCollectionMapper
         new(slide.Id, slide.Code.Value, slide.Name.Value,
             slide.Description?.Value, slide.Observations?.Value, slide.Stain?.Value,
             slide.Box.Group.Name.Value, slide.Box.Name.Value,
-            slide.Images
-                .OrderBy(i => i.Order.Value)
-                .Select(i => new PublicImageResponse(i.Id, i.FileUrl.Value, i.Objective?.Value, i.MicronsPerPixel?.Value))
+            ReadyImages(slide)
+                .Select(i => new PublicImageResponse(i.Id,
+                    MediaRoutes.UrlOf(i.Id, MediaRoutes.Tiles), MediaRoutes.UrlOf(i.Id, MediaRoutes.Thumbnail),
+                    i.Width!.Value, i.Height!.Value, i.Objective?.Value, i.MicronsPerPixel?.Value))
                 .ToList());
+
+    // Images still being processed, or that failed, have nothing to show yet.
+    private static List<Image> ReadyImages(Slide slide) =>
+        slide.Images.Where(i => i.Status == ImageStatus.Ready).OrderBy(i => i.Order.Value).ToList();
 
     private static PublicBoxResponse ToBox(Box box, IEnumerable<Slide> slides) =>
         new(box.Id, box.Number.Value, box.Name.Value,
             slides.Select(ToSummary).OrderBy(s => s.Code, StringComparer.OrdinalIgnoreCase).ToList());
 
-    private static PublicSlideSummaryResponse ToSummary(Slide slide) =>
-        new(slide.Id, slide.Code.Value, slide.Name.Value, slide.Stain?.Value,
-            slide.Images.MinBy(i => i.Order.Value)?.FileUrl.Value,
-            slide.Images.Where(i => i.Objective is not null).Select(i => i.Objective!.Value).Distinct().Order().ToList());
+    private static PublicSlideSummaryResponse ToSummary(Slide slide)
+    {
+        var images = ReadyImages(slide);
+        return new(slide.Id, slide.Code.Value, slide.Name.Value, slide.Stain?.Value,
+            images.Count > 0 ? MediaRoutes.UrlOf(images[0].Id, MediaRoutes.Thumbnail) : null,
+            images.Where(i => i.Objective is not null).Select(i => i.Objective!.Value).Distinct().Order().ToList());
+    }
 }

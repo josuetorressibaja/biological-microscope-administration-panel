@@ -10,5 +10,6 @@ internal class ImageService(IImageRepository repository) : IImageService
     public Task<Image?> FindByIdAsync(int id) => repository.ReadAsync(id);
     public Task<List<Image>> FindBySlideAsync(int slideId) => repository.ListBySlideAsync(slideId);
     public Task<Image> UpdateAsync(Image image) => repository.UpdateAsync(image);
+    public Task<bool> ReprocessAsync(int id) => repository.RequeueAsync(id);
     public Task DeleteAsync(int id) => repository.DeleteAsync(id);
 }

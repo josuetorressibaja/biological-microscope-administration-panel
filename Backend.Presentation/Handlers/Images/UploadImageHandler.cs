@@ -11,7 +11,7 @@ using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Mappers;
 
 namespace UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Handlers.Images;
 
-/// <summary>Handles POST /slides/{id}/images — uploads an image file and associates it with a slide.</summary>
+/// <summary>Handles POST /slides/{id}/images — stores an image and queues it for processing.</summary>
 public static class UploadImageHandler
 {
     public static async Task<Results<Created<ImageResponse>, BadRequest<ErrorResponse>, NotFound<string>>> HandleAsync(
@@ -37,22 +37,33 @@ public static class UploadImageHandler
 
         var calibration = ImageMapper.ParseCalibration(objective, micronsPerPixel, errors);
 
+        ImageFileName? fileName = null;
+        if (file is not null && file.Length > 0 && !ImageFileName.TryCreate(file.FileName, out fileName))
+            errors.Add(new("File", $"File name must be 1 to {ImageFileName.MaxLength} characters long."));
+
         if (errors.Count > 0) return TypedResults.BadRequest(new ErrorResponse(errors));
 
-        var fileUrl = await fileStorageService.SaveAsync(file!.OpenReadStream(), file.FileName);
+        await using var content = file!.OpenReadStream();
+        var fileUrl = await fileStorageService.SaveAsync(content, file.FileName);
 
         if (!ImageUrl.TryCreate(fileUrl, out var url))
             return TypedResults.BadRequest(new ErrorResponse([new("File", "Generated file URL is invalid.")]));
-
-        if (!ImageFileName.TryCreate(file.FileName, out var fileName))
-            return TypedResults.BadRequest(new ErrorResponse([new("File", $"File name must be at most {ImageFileName.MaxLength} characters.")]));
 
         var image = new Image(url!, fileName!, imageOrder!, id)
         {
             Objective = calibration.Objective,
             MicronsPerPixel = calibration.MicronsPerPixel,
         };
-        var created = await imageService.CreateAsync(image);
-        return TypedResults.Created($"/api/slides/{id}/images", ImageMapper.ToResponse(created));
+        try
+        {
+            var created = await imageService.CreateAsync(image);
+            return TypedResults.Created($"/api/slides/{id}/images", ImageMapper.ToResponse(created));
+        }
+        catch
+        {
+            // Without a record nothing would ever delete the file (e.g. the slide was just deleted).
+            await fileStorageService.DeleteAsync(fileUrl);
+            throw;
+        }
     }
 }

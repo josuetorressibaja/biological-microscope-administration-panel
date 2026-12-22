@@ -153,4 +153,100 @@ public class EfImageRepositoryTests
         // Act & Assert
         await Assert.ThrowsAsync<NotFoundException>(() => repository.DeleteAsync(1));
     }
+
+    [Fact]
+    public async Task TakeNextToProcessAsync_ReturnsOldestPendingImage_CountingAttempts()
+    {
+        // Arrange
+        using var database = new SqliteTestDatabase();
+        var slideId = await SeedSlideAsync(database.Context);
+        var repository = new EfImageRepository(database.Context);
+        var first = await repository.CreateAsync(NewImage(slideId, 2));
+        await repository.CreateAsync(NewImage(slideId, 1));
+
+        // Act
+        await repository.TakeNextToProcessAsync();
+        var taken = await repository.TakeNextToProcessAsync();
+
+        // Assert
+        Assert.Equal(first.Id, taken!.Id);
+        Assert.Equal(2, taken.ProcessingAttempts);
+    }
+
+    [Fact]
+    public async Task SetReadyAsync_StoresSize_AndRemovesImageFromTheQueue()
+    {
+        // Arrange
+        using var database = new SqliteTestDatabase();
+        var repository = new EfImageRepository(database.Context);
+        var image = await repository.CreateAsync(NewImage(await SeedSlideAsync(database.Context), 1));
+
+        // Act
+        var updated = await repository.SetReadyAsync(image.Id, 800, 600);
+        var stored = await repository.ReadAsync(image.Id);
+
+        // Assert
+        Assert.True(updated);
+        Assert.Equal((ImageStatus.Ready, 800, 600), (stored!.Status, stored.Width, stored.Height));
+        Assert.Null(await repository.TakeNextToProcessAsync());
+    }
+
+    [Fact]
+    public async Task SetReadyAsync_DeletedImage_ReturnsFalse()
+    {
+        using var database = new SqliteTestDatabase();
+        Assert.False(await new EfImageRepository(database.Context).SetReadyAsync(1, 800, 600));
+    }
+
+    [Fact]
+    public async Task RequeueAsync_OnlyRestartsFailedImages()
+    {
+        // Arrange
+        using var database = new SqliteTestDatabase();
+        var repository = new EfImageRepository(database.Context);
+        var image = await repository.CreateAsync(NewImage(await SeedSlideAsync(database.Context), 1));
+        await repository.TakeNextToProcessAsync();
+
+        // Act
+        var whileProcessing = await repository.RequeueAsync(image.Id);
+        await repository.SetFailedAsync(image.Id, ImageProcessingError.InvalidImage);
+        var afterFailing = await repository.RequeueAsync(image.Id);
+        var stored = await repository.ReadAsync(image.Id);
+
+        // Assert
+        Assert.False(whileProcessing);
+        Assert.True(afterFailing);
+        Assert.Equal((ImageStatus.Processing, null, 0), (stored!.Status, stored.ProcessingError, stored.ProcessingAttempts));
+    }
+
+    [Theory]
+    [InlineData("image")]
+    [InlineData("slide")]
+    [InlineData("box")]
+    [InlineData("group")]
+    public async Task Deleting_AtAnyLevel_RecordsTheFilesToRemove(string level)
+    {
+        // Arrange
+        using var database = new SqliteTestDatabase();
+        var context = database.Context;
+        var image = await new EfImageRepository(context).CreateAsync(NewImage(await SeedSlideAsync(context), 1));
+        var box = context.Boxes.Single();
+
+        // Act
+        await (level switch
+        {
+            "image" => new EfImageRepository(context).DeleteAsync(image.Id),
+            "slide" => new EfSlideRepository(context).DeleteAsync(image.SlideId),
+            "box" => new EfBoxRepository(context).DeleteAsync(box.Id),
+            _ => new EfGroupRepository(context).DeleteAsync(box.GroupId),
+        });
+
+        // Assert
+        var deletions = new EfPendingFileDeletionRepository(context);
+        var pending = Assert.Single(await deletions.ListAsync());
+        Assert.Equal(image.FileUrl, pending.FileUrl);
+        Assert.Null(await new EfImageRepository(context).ReadAsync(image.Id));
+        await deletions.CompleteAsync(pending.Id);
+        Assert.Empty(await deletions.ListAsync());
+    }
 }

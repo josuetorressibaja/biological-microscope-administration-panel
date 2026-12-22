@@ -17,6 +17,9 @@ public interface IImageService
     /// <summary>Updates the order, objective and calibration of an existing image.</summary>
     Task<Image> UpdateAsync(Image image);
 
+    /// <summary>Queues a failed image for processing again. Returns false if it is not in a failed state.</summary>
+    Task<bool> ReprocessAsync(int id);
+
     /// <summary>Deletes the image with the given id.</summary>
     Task DeleteAsync(int id);
 }

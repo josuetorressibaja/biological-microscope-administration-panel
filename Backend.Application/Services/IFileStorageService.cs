@@ -1,11 +1,17 @@
 namespace UCR.EB.BioMicroscopeAdmin.Backend.Application.Services;
 
-/// <summary>Contract for saving and deleting image files on the underlying storage.</summary>
+/// <summary>Contract for storing image files and the files derived from them (thumbnail, tiles).</summary>
 public interface IFileStorageService
 {
-    /// <summary>Saves a file stream to storage and returns the relative URL to access it.</summary>
+    /// <summary>Saves an original file and returns the path that identifies it.</summary>
     Task<string> SaveAsync(Stream fileStream, string fileName);
 
-    /// <summary>Deletes the file at the given relative URL.</summary>
+    /// <summary>Saves a file derived from the original, replacing it if it exists.</summary>
+    Task SaveDerivedAsync(string fileUrl, string derivedName, Stream content, CancellationToken cancellationToken = default);
+
+    /// <summary>Opens the original or, if a name is given, one of its derived files. Null if it doesn't exist.</summary>
+    Task<Stream?> OpenAsync(string fileUrl, string? derivedName = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes the original and everything derived from it. Does nothing if it doesn't exist.</summary>
     Task DeleteAsync(string fileUrl);
 }

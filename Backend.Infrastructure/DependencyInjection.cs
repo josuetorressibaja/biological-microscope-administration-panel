@@ -8,7 +8,8 @@ using UCR.EB.BioMicroscopeAdmin.Backend.Domain.Repositories;
 using UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Identity;
 using UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Persistence;
 using UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Repositories;
-using UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Services;
+using UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Services.Imaging;
+using UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Services.Storage;
 
 namespace UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure;
 
@@ -27,7 +28,18 @@ public static class DependencyInjection
         services.AddScoped<ISlideRepository, EfSlideRepository>();
         services.AddScoped<IImageRepository, EfImageRepository>();
 
-        services.AddSingleton<IFileStorageService, LocalFileStorageService>();
+        services.AddScoped<IPendingFileDeletionRepository, EfPendingFileDeletionRepository>();
+
+        // Cloudflare R2 (or any S3-compatible bucket) when Storage:S3 is configured; local disk otherwise.
+        if (S3StorageSettings.FromConfiguration(configuration) is { } s3)
+            services.AddSingleton<IFileStorageService>(_ => new S3FileStorageService(s3));
+        else
+            services.AddSingleton<IFileStorageService, LocalFileStorageService>();
+
+        services.AddSingleton<ImageProcessor>();
+        services.AddSingleton<ImageWorkerSignal>();
+        services.AddSingleton<IImageWorkerSignal>(sp => sp.GetRequiredService<ImageWorkerSignal>());
+        services.AddHostedService<ImageWorker>();
 
         services.AddIdentityAndJwt(configuration);
         return services;
@@ -43,6 +55,7 @@ public static class DependencyInjection
         services.AddSingleton(jwt);
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<JwtTokenGenerator>();
+        services.AddSingleton<IMediaTokenService, MediaTokenService>();
         services.AddScoped<IAuthService, IdentityAuthService>();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

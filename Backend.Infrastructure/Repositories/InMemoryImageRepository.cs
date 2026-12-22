@@ -17,6 +17,7 @@ internal class InMemoryImageRepository : IImageRepository
         {
             Objective = image.Objective,
             MicronsPerPixel = image.MicronsPerPixel,
+            Status = image.Status,
         };
         _images.Add(created);
         return Task.FromResult(created);
@@ -36,6 +37,44 @@ internal class InMemoryImageRepository : IImageRepository
         if (index < 0) throw new NotFoundException($"Image {image.Id} not found.");
         _images[index] = image;
         return Task.FromResult(image);
+    }
+
+    public Task<Image?> TakeNextToProcessAsync()
+    {
+        var next = _images.FirstOrDefault(i => i.Status == ImageStatus.Processing);
+        if (next is not null) next.ProcessingAttempts++;
+        return Task.FromResult(next);
+    }
+
+    public Task<bool> SetReadyAsync(int id, int width, int height) =>
+        Apply(i => i.Id == id, i =>
+        {
+            i.Status = ImageStatus.Ready;
+            i.ProcessingError = null;
+            i.Width = width;
+            i.Height = height;
+        });
+
+    public Task<bool> SetFailedAsync(int id, ImageProcessingError error) =>
+        Apply(i => i.Id == id, i =>
+        {
+            i.Status = ImageStatus.Failed;
+            i.ProcessingError = error;
+        });
+
+    public Task<bool> RequeueAsync(int id) =>
+        Apply(i => i.Id == id && i.Status == ImageStatus.Failed, i =>
+        {
+            i.Status = ImageStatus.Processing;
+            i.ProcessingError = null;
+            i.ProcessingAttempts = 0;
+        });
+
+    private Task<bool> Apply(Func<Image, bool> match, Action<Image> change)
+    {
+        var image = _images.FirstOrDefault(match);
+        if (image is not null) change(image);
+        return Task.FromResult(image is not null);
     }
 
     public Task DeleteAsync(int id)

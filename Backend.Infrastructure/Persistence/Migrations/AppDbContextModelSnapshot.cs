@@ -289,6 +289,10 @@ namespace UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Persistence.Migration
                         .HasColumnType("character varying(500)")
                         .HasColumnName("url_archivo");
 
+                    b.Property<int?>("Height")
+                        .HasColumnType("integer")
+                        .HasColumnName("alto");
+
                     b.Property<decimal?>("MicronsPerPixel")
                         .HasPrecision(10, 5)
                         .HasColumnType("numeric(10,5)")
@@ -302,17 +306,38 @@ namespace UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Persistence.Migration
                         .HasColumnType("integer")
                         .HasColumnName("orden");
 
+                    b.Property<int>("ProcessingAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("intentos_procesamiento");
+
+                    b.Property<string>("ProcessingError")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("error_procesamiento");
+
                     b.Property<int>("SlideId")
                         .HasColumnType("integer")
                         .HasColumnName("lamina_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
 
                     b.Property<DateTime>("UploadedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("fecha_carga");
 
+                    b.Property<int?>("Width")
+                        .HasColumnType("integer")
+                        .HasColumnName("ancho");
+
                     b.HasKey("Id");
 
                     b.HasIndex("SlideId");
+
+                    b.HasIndex("Status");
 
                     b.ToTable("imagen", null, t =>
                         {
@@ -320,6 +345,26 @@ namespace UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Persistence.Migration
 
                             t.HasCheckConstraint("CK_imagen_orden", "orden >= 1 AND orden <= 6");
                         });
+                });
+
+            modelBuilder.Entity("UCR.EB.BioMicroscopeAdmin.Backend.Domain.Entities.PendingFileDeletion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("FileUrl")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("url_archivo");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("archivo_por_borrar", (string)null);
                 });
 
             modelBuilder.Entity("UCR.EB.BioMicroscopeAdmin.Backend.Domain.Entities.Slide", b =>
