@@ -38,10 +38,14 @@ public static class TestData
     public static byte[] TinyPng() => Convert.FromBase64String(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC");
 
-    public static MultipartFormDataContent ImageForm(int order, string fileName = "cell.png")
+    public static MultipartFormDataContent ImageForm(int order, string fileName = "cell.png",
+        string? objective = null, string? micronsPerPixel = null)
     {
         var file = new ByteArrayContent(TinyPng());
         file.Headers.ContentType = new("image/png");
-        return new MultipartFormDataContent { { file, "file", fileName }, { new StringContent(order.ToString()), "order" } };
+        var form = new MultipartFormDataContent { { file, "file", fileName }, { new StringContent(order.ToString()), "order" } };
+        if (objective is not null) form.Add(new StringContent(objective), "objective");
+        if (micronsPerPixel is not null) form.Add(new StringContent(micronsPerPixel), "micronsPerPixel");
+        return form;
     }
 }
