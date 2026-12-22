@@ -17,11 +17,13 @@ public class MicroscopeViewerTests : BunitContext
     ]);
 
     private readonly BunitJSInterop _viewer;
+    private readonly JSRuntimeInvocationHandler _opened;
 
     public MicroscopeViewerTests()
     {
         var module = JSInterop.SetupModule("./microscope/viewer.js");
         module.Setup<bool>("canGoFullscreen").SetResult(true);
+        _opened = module.SetupVoid("reportOpened", _ => true).SetVoidResult();
         _viewer = module.SetupModule("create", _ => true);
         _viewer.Setup<bool>("open", _ => true).SetResult(true);
         _viewer.SetupVoid("setTapping", _ => true).SetVoidResult();
@@ -241,5 +243,26 @@ public class MicroscopeViewerTests : BunitContext
 
         Assert.Equal(2, viewer.FindAll(".mark").Count);
         Assert.Contains("Está marcado en la imagen", viewer.Find(".lesson").TextContent);
+    }
+
+    [Fact]
+    public void OpenedImages_AreReported_AndOnlyTheFirstOpensTheSlide()
+    {
+        var viewer = RenderViewer();
+        Button(viewer, "40x").Click();
+        Button(viewer, "40x").Click();
+
+        Assert.Equal([(1, true), (2, false)],
+            _opened.Invocations.Select(i => ((int)i.Arguments[0]!, (bool)i.Arguments[1]!)));
+    }
+
+    [Fact]
+    public void ImageThatFailsToLoad_IsNotReported()
+    {
+        _viewer.Setup<bool>("open", _ => true).SetResult(false);
+
+        RenderViewer();
+
+        Assert.Empty(_opened.Invocations);
     }
 }
