@@ -54,7 +54,7 @@
     <div class="controls">
         @if (_tour is not null || _practice is not null)
         {
-            <LessonPanel Tour="_tour" Practice="_practice" OnMove="MoveAsync" OnRestart="StartPracticeAsync" OnExit="ExitLessonAsync" />
+            <LessonPanel Tour="_tour" Practice="_practice" OnMove="MoveAsync" OnReveal="@(() => _practice?.Reveal())" OnRestart="StartPracticeAsync" OnExit="ExitLessonAsync" />
         }
 
         <fieldset class="revolver">
