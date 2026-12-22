@@ -13,7 +13,7 @@
 
 <PageTitle>Detalle de Lámina</PageTitle>
 
-<MudButton StartIcon="@Icons.Material.Filled.ArrowBack" OnClick="@(() => Nav.NavigateTo("/slides"))" Class="mb-4">
+<MudButton StartIcon="@Icons.Material.Filled.ArrowBack" OnClick="@(() => Nav.NavigateTo("slides"))" Class="mb-4">
     Volver
 </MudButton>
 
@@ -31,9 +31,15 @@ else
         <MudCardContent>
             <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap">
                 <MudText Typo="Typo.h5">@_slide.Code - @_slide.Name</MudText>
-                @if (_canEdit)
-                {
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="4">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="4" Wrap="Wrap.Wrap">
+                    @if (_slide.IsPublished)
+                    {
+                        <MudButton Href="@MicroscopeUrl" Target="_blank" StartIcon="@Icons.Material.Filled.Biotech">
+                            Ver en el microscopio
+                        </MudButton>
+                    }
+                    @if (_canEdit)
+                    {
                         <MudTooltip Text="Las láminas publicadas son visibles para cualquiera en el microscopio virtual.">
                             <MudSwitch T="bool" Value="_slide.IsPublished" ValueChanged="SetPublished"
                                        Label="Publicada" Color="Color.Success" Disabled="_publishing" />
@@ -42,12 +48,12 @@ else
                                    StartIcon="@Icons.Material.Filled.Edit" OnClick="EditSlide">
                             Editar
                         </MudButton>
-                    </MudStack>
-                }
-                else
-                {
-                    <PublicationChip IsPublished="_slide.IsPublished" />
-                }
+                    }
+                    else
+                    {
+                        <PublicationChip IsPublished="_slide.IsPublished" />
+                    }
+                </MudStack>
             </MudStack>
             <MudStack Row="true" Spacing="2" Class="mt-2" Wrap="Wrap.Wrap">
                 @if (_group is not null)
@@ -194,11 +200,11 @@ else
     private bool _polling;
     private readonly CancellationTokenSource _disposed = new();
 
-    private string ResolveMediaUrl(string path)
-    {
-        var baseUrl = (Configuration["ApiBaseUrl"] ?? "http://localhost:5138/").TrimEnd('/');
-        return $"{baseUrl}{path}?token={_mediaToken}";
-    }
+    private string ServerUrl => (Configuration["ApiBaseUrl"] ?? "http://localhost:5138/").TrimEnd('/');
+
+    private string ResolveMediaUrl(string path) => $"{ServerUrl}{path}?token={_mediaToken}";
+
+    private string MicroscopeUrl => $"{ServerUrl}/laminas/{Id}";
 
     private static string DescribeError(string? error) => error switch
     {

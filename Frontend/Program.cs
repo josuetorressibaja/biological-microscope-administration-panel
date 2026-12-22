@@ -9,13 +9,13 @@ builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
 // Si ApiBaseUrl viene vacío (despliegue web en un solo contenedor), la API
-// vive en el mismo origen que sirve la SPA. Se escribe de vuelta en la
+// vive en la raíz del mismo origen que sirve la SPA (en /admin). Se escribe de vuelta en la
 // configuración para que las páginas que arman URLs (Swagger, imágenes)
 // usen el mismo valor resuelto.
 var apiBaseUrl = builder.Configuration["ApiBaseUrl"];
 if (string.IsNullOrWhiteSpace(apiBaseUrl))
 {
-    apiBaseUrl = builder.HostEnvironment.BaseAddress;
+    apiBaseUrl = new Uri(builder.HostEnvironment.BaseAddress).GetLeftPart(UriPartial.Authority) + "/";
     builder.Configuration["ApiBaseUrl"] = apiBaseUrl;
 }
 
