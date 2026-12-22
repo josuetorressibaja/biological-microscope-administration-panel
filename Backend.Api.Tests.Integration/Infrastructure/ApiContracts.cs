@@ -22,3 +22,7 @@ public record PublicImageResponse(int Id, string TilesUrl, string ThumbnailUrl, 
     List<AnnotationResponse> Annotations);
 
 public record AnnotationResponse(int Id, string Label, string? Description, double X, double Y, double Radius);
+
+public record StartClassResponse(string Code, string HostKey);
+public record ClassView(int SlideId, int? ImageId, double X, double Y, double Zoom, string? Structure, bool ShowNames);
+public record ClassState(long Version, ClassView View, bool HostIsPresent, int Students, bool HasEnded);
