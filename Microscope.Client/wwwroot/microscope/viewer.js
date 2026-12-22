@@ -119,6 +119,18 @@ export async function create(stage, component) {
         showWholeField() {
             viewer.viewport.goHome();
         },
+        // Glides to a position, as when following someone else's microscope.
+        moveTo(x, y, zoom) {
+            if (!image()) return;
+            viewer.viewport.zoomTo(viewer.viewport.getHomeZoom() * zoom);
+            viewer.viewport.panTo(image().imageToViewportCoordinates(x, y));
+            viewer.viewport.applyConstraints();
+        },
+        // While locked, the image can't be moved by hand.
+        setLocked(locked) {
+            viewer.setMouseNavEnabled(!locked);
+            viewer.navigator?.setMouseNavEnabled(!locked);
+        },
         // Moves so that a circle of the image is centered, with some of its surroundings.
         focusOn(x, y, radius) {
             const width = radius * 6;

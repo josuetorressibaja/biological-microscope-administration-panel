@@ -1,0 +1,358 @@
+@implements IAsyncDisposable
+@inject IClassroom Classroom
+@inject HttpClient Http
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+@* Una clase en vivo: el microscopio de quien la guía, o el de un estudiante que lo sigue. *@
+@if (_status != Status.Live)
+{
+    <section class="empty" role="status">
+        <h1>@Title</h1>
+        @switch (_status)
+        {
+            case Status.NotFound:
+                <p>Puede que haya terminado o que el código esté mal escrito.</p>
+                <a class="button" href="clase">Escribir otro código</a>
+                break;
+            case Status.Ended:
+                <p>Puede seguir viendo las láminas por su cuenta.</p>
+                <a class="button" href="">Ver la colección</a>
+                break;
+            case Status.Failed:
+                <p>Revise su conexión a internet.</p>
+                <button type="button" class="button" @onclick="EnterAsync">Intentar de nuevo</button>
+                break;
+        }
+    </section>
+}
+else
+{
+    <div class="slide-heading">
+        <h1>@(_slide?.Name ?? "Clase en vivo")</h1>
+        <span class="code">@_slide?.Code</span>
+    </div>
+    @if (_slide is not null)
+    {
+        <MicroscopeViewer Slide="_slide" Start="_start" Follow="_follow" OnShow="@(IsHost ? ShowAsync : null)" ClassPanel="Panel" />
+    }
+    else
+    {
+        <div class="microscope">
+            <div class="stage-area"></div>
+            <div class="controls">@Panel</div>
+        </div>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public string Code { get; set; } = "";
+
+    private enum Status { Connecting, Live, NotFound, Ended, Failed }
+
+    private Status _status = Status.Connecting;
+    private IJSObjectReference? _module;
+    private string? _hostKey;
+    private ClassState? _state;
+    private bool _reconnecting;
+
+    private ViewerSlide? _slide;
+    private int? _missingSlide;
+    private bool _loading;
+
+    private ViewLink? _start;
+    private List<SlideGroup> _groups = [];
+    private ClassView? _toSend, _lastShown;
+    private bool _sending;
+    private bool _confirmingEnd;
+    private string? _copied;
+
+    private bool _following = true;
+    private ClassView? _follow;
+
+    private bool IsHost => _hostKey is not null;
+
+    private string Title => _status switch
+    {
+        Status.NotFound => $"No hay ninguna clase con el código {Code}",
+        Status.Ended => "La clase terminó",
+        Status.Failed => "No se pudo entrar a la clase",
+        _ => "Entrando a la clase…",
+    };
+
+    private RenderFragment Panel => @<section class="lesson class-panel" aria-live="polite">
+        <p class="progress">@(IsHost ? "Usted guía esta clase" : "Clase en vivo")</p>
+        <h2 class="code">@Code</h2>
+        @if (_reconnecting)
+        {
+            <p class="wrong">Se perdió la conexión. Intentando volver…</p>
+        }
+        @if (IsHost)
+        {
+            <p>
+                @(_state!.Students switch { 0 => "Todavía no hay estudiantes.", 1 => "1 estudiante conectado.", var n => $"{n} estudiantes conectados." })
+                Entran en <strong>@JoinAddress</strong> con ese código.
+            </p>
+            <label>
+                <span>Lámina</span>
+                <select @onchange="ChangeSlideAsync">
+                    @foreach (var group in _groups)
+                    {
+                        <optgroup label="@group.Name">
+                            @foreach (var option in group.Boxes.SelectMany(b => b.Slides).Where(s => s.CoverUrl is not null))
+                            {
+                                <option value="@option.Id" selected="@(option.Id == _slide?.Id)">@option.Name (@option.Code)</option>
+                            }
+                        </optgroup>
+                    }
+                </select>
+            </label>
+            @if (_missingSlide is not null)
+            {
+                <p class="wrong">No se pudo abrir esa lámina.</p>
+            }
+            <div class="actions">
+                <button type="button" @onclick="CopyLinkAsync">@(_copied ?? "Copiar enlace para estudiantes")</button>
+                @if (_confirmingEnd)
+                {
+                    <button type="button" class="primary" @onclick="EndAsync">Sí, terminar para todos</button>
+                    <button type="button" @onclick="@(() => _confirmingEnd = false)">Cancelar</button>
+                }
+                else
+                {
+                    <button type="button" @onclick="@(() => _confirmingEnd = true)">Terminar clase</button>
+                }
+            </div>
+        }
+        else
+        {
+            <p>
+                @if (!_state!.HostIsPresent)
+                {
+                    <text>Quien guía la clase no está conectado. Espere un momento.</text>
+                }
+                else if (!_following)
+                {
+                    <text>Está explorando por su cuenta.</text>
+                }
+                else if (_missingSlide is not null)
+                {
+                    <text>No se pudo abrir la lámina que se está mostrando.</text>
+                }
+                else
+                {
+                    <text>Está viendo lo mismo que quien guía la clase.</text>
+                }
+            </p>
+            <div class="actions">
+                <button type="button" class="@(_following ? "" : "primary")" @onclick="ToggleFollowingAsync">
+                    @(_following ? "Explorar por mi cuenta" : "Volver a la clase")
+                </button>
+            </div>
+        }
+    </section>;
+
+    private string JoinAddress => Nav.ToAbsoluteUri("clase").GetComponents(UriComponents.HostAndPort | UriComponents.Path, UriFormat.Unescaped);
+
+    protected override async Task OnInitializedAsync()
+    {
+        Classroom.StateChanged += OnStateChangedAsync;
+        Classroom.Reconnecting += OnReconnectingAsync;
+        Classroom.Reconnected += OnReconnectedAsync;
+        Classroom.Closed += OnClosedAsync;
+
+        _module = await JS.InvokeAsync<IJSObjectReference>("import", "./microscope/classroom.js");
+        _hostKey = await _module.InvokeAsync<string?>("takeHostKey", Code);
+        await EnterAsync();
+    }
+
+    private async Task EnterAsync()
+    {
+        _status = Status.Connecting;
+        try
+        {
+            await Classroom.StartAsync();
+            await EnterClassAsync();
+            if (IsHost && _status == Status.Live)
+                _groups = (await Http.GetFromJsonAsync<SlideCollection>("api/public/collection"))?.Groups ?? [];
+        }
+        // Whatever the transport throws, the way out is the same.
+        catch (Exception) when (_status != Status.Live)
+        {
+            _status = Status.Failed;
+        }
+        catch (HttpRequestException) { } // Only the list of slides is missing.
+    }
+
+    private async Task EnterClassAsync()
+    {
+        var state = IsHost ? await Classroom.HostAsync(Code, _hostKey!) : await Classroom.JoinAsync(Code);
+        if (state is null)
+        {
+            _status = _status == Status.Live ? Status.Ended : Status.NotFound;
+            return;
+        }
+
+        if (_state is null || state.Version > _state.Version) _state = state;
+        _missingSlide = null;
+        if (!IsHost)
+        {
+            await FollowAsync();
+        }
+        else if (_slide is null)
+        {
+            var view = state.View;
+            _start = new ViewLink(null, view.ImageId, view.X, view.Y, view.Zoom);
+            await OpenSlideAsync(view.SlideId);
+        }
+        _status = Status.Live;
+    }
+
+    private Task OnStateChangedAsync(ClassState state) => InvokeAsync(async () =>
+    {
+        if (_state is not null && state.Version <= _state.Version) return;
+        _state = state;
+        if (state.HasEnded) _status = Status.Ended;
+        else if (!IsHost) await FollowAsync();
+        StateHasChanged();
+    });
+
+    private Task OnReconnectingAsync() => InvokeAsync(() =>
+    {
+        _reconnecting = true;
+        StateHasChanged();
+    });
+
+    private Task OnReconnectedAsync() => InvokeAsync(async () =>
+    {
+        _reconnecting = false;
+        if (_status != Status.Live) return;
+        try
+        {
+            await EnterClassAsync();
+            // What was shown while the connection was down didn't get through.
+            if (IsHost && _status == Status.Live && _lastShown is not null) _ = ShowAsync(_lastShown);
+        }
+        catch (Exception)
+        {
+            // Lost again right away: there will be another attempt.
+        }
+        StateHasChanged();
+    });
+
+    private Task OnClosedAsync() => InvokeAsync(() =>
+    {
+        _reconnecting = false;
+        if (_status == Status.Live) _status = Status.Failed;
+        StateHasChanged();
+    });
+
+    private async Task<bool> OpenSlideAsync(int id)
+    {
+        try
+        {
+            // The public API uses the viewer's own names.
+            _slide = await Http.GetFromJsonAsync<ViewerSlide>($"api/public/slides/{id}");
+            _missingSlide = null;
+            return true;
+        }
+        catch (HttpRequestException)
+        {
+            _missingSlide = id;
+            return false;
+        }
+    }
+
+    // Estudiantes
+
+    /// <summary>Puts on the student's stage what the teacher shows, loading the slide first if it changed.</summary>
+    private async Task FollowAsync()
+    {
+        if (_loading) return; // It will catch up when done.
+        _loading = true;
+        try
+        {
+            while (_following && _state!.View.SlideId is var id && id != _slide?.Id && id != _missingSlide)
+                await OpenSlideAsync(id);
+        }
+        finally
+        {
+            _loading = false;
+        }
+
+        if (!_following) _follow = null;
+        else if (_state!.View.SlideId == _slide?.Id) _follow = _state.View;
+    }
+
+    private Task ToggleFollowingAsync()
+    {
+        _following = !_following;
+        _missingSlide = null;
+        return FollowAsync();
+    }
+
+    // Quien guía
+
+    private async Task ChangeSlideAsync(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var id)) await OpenSlideAsync(id);
+    }
+
+    /// <summary>Sends the latest view at most ten times per second; the ones in between are skipped.</summary>
+    private async Task ShowAsync(ClassView view)
+    {
+        _toSend = _lastShown = view;
+        if (_sending) return;
+        _sending = true;
+        try
+        {
+            while (_toSend is { } next)
+            {
+                _toSend = null;
+                await Classroom.ShowAsync(next);
+                await Task.Delay(100);
+            }
+        }
+        catch (Exception)
+        {
+            // Offline: the last view is sent again on reconnecting.
+        }
+        finally
+        {
+            _sending = false;
+        }
+    }
+
+    private async Task CopyLinkAsync() =>
+        _copied = await _module!.InvokeAsync<bool>("copy", Nav.ToAbsoluteUri($"clase/{Code}").ToString())
+            ? "Enlace copiado"
+            : "No se pudo copiar; dicte el código";
+
+    private async Task EndAsync()
+    {
+        _confirmingEnd = false;
+        try
+        {
+            await Classroom.EndAsync();
+            _status = Status.Ended;
+        }
+        catch (Exception)
+        {
+            // Still offline, and the panel already says so.
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Classroom.StateChanged -= OnStateChangedAsync;
+        Classroom.Reconnecting -= OnReconnectingAsync;
+        Classroom.Reconnected -= OnReconnectedAsync;
+        Classroom.Closed -= OnClosedAsync;
+        await Classroom.DisposeAsync();
+        try
+        {
+            if (_module is not null) await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+    }
+}

@@ -1,0 +1,53 @@
+@page "/clase"
+@page "/clase/{Code}"
+@inject ILiveClassService Classes
+@inject NavigationManager Nav
+
+<PageTitle>Clase en vivo · Microscopio Virtual</PageTitle>
+<HeadContent>
+    <meta name="robots" content="noindex" />
+</HeadContent>
+
+@if (_exists)
+{
+    @* Sin espacios adentro: mientras carga, el CSS muestra un aviso en el div vacío. *@
+    <div class="classroom"><LiveClass Code="@_code" @rendermode="@(new InteractiveWebAssemblyRenderMode(prerender: false))" /></div>
+}
+else
+{
+    <section class="empty join">
+        <h1>Entrar a una clase en vivo</h1>
+        <p>Su microscopio seguirá al de quien guía la clase. No hace falta tener una cuenta.</p>
+        <form method="get" action="clase">
+            <label>
+                <span>Código de la clase</span>
+                <input name="codigo" value="@_code" required maxlength="12" autocomplete="off" autocapitalize="characters"
+                       spellcheck="false" class="code" aria-describedby="@(_code == "" ? null : "clase-error")" />
+            </label>
+            <button type="submit" class="button">Entrar</button>
+        </form>
+        @if (_code != "")
+        {
+            <p id="clase-error" class="error" role="alert">No hay ninguna clase con el código @_code. Puede que ya haya terminado.</p>
+        }
+    </section>
+}
+
+@code {
+    [Parameter] public string? Code { get; set; }
+    [SupplyParameterFromQuery(Name = "codigo")] private string? Typed { get; set; }
+    [CascadingParameter] private Microsoft.AspNetCore.Http.HttpContext? HttpContext { get; set; }
+
+    private string _code = "";
+    private bool _exists;
+
+    protected override void OnInitialized()
+    {
+        _code = ClassCode.Normalize(Code ?? Typed);
+        _exists = _code != "" && Classes.Find(_code) is not null;
+
+        // La dirección de una clase es siempre la misma, sin importar cómo se escribió el código.
+        if (_exists && Code != _code) Nav.NavigateTo($"clase/{_code}");
+        else if (!_exists && Code is not null && HttpContext is not null) HttpContext.Response.StatusCode = 404;
+    }
+}

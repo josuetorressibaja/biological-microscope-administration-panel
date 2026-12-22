@@ -67,5 +67,5 @@ else
     private static ViewerSlide ToViewer(PublicSlideResponse slide) => new(slide.Code, slide.Name,
         slide.Images.Select(i => new ViewerImage(
             i.Id, i.TilesUrl, i.ThumbnailUrl, i.Width, i.Height, i.Objective, (double?)i.MicronsPerPixel,
-            i.Annotations.Select(a => new ViewerAnnotation(a.Id, a.Label, a.Description, a.X, a.Y, a.Radius)).ToList())).ToList());
+            i.Annotations.Select(a => new ViewerAnnotation(a.Id, a.Label, a.Description, a.X, a.Y, a.Radius)).ToList())).ToList(), slide.Id);
 }
