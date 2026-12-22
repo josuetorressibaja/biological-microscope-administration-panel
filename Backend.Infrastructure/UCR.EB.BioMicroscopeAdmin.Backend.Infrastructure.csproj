@@ -24,6 +24,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Persistence\DemoImages\*.jpg" LogicalName="DemoImages/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Backend.Domain\UCR.EB.BioMicroscopeAdmin.Backend.Domain.csproj" />
     <ProjectReference Include="..\Backend.Application\UCR.EB.BioMicroscopeAdmin.Backend.Application.csproj" />
   </ItemGroup>

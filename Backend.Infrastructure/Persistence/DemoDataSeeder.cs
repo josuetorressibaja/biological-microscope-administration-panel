@@ -1,4 +1,6 @@
+using System.Reflection;
 using Microsoft.EntityFrameworkCore;
+using UCR.EB.BioMicroscopeAdmin.Backend.Application.Services;
 using UCR.EB.BioMicroscopeAdmin.Backend.Domain.Entities;
 using UCR.EB.BioMicroscopeAdmin.Backend.Domain.ValueObjects;
 
@@ -11,11 +13,18 @@ namespace UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Persistence;
 public static class DemoDataSeeder
 {
     private sealed record SlideSeed(string Code, string Name, string Description, string? Observations = null,
-        string? Stain = null, bool Published = true);
+        string? Stain = null, bool Published = true, int[]? Objectives = null);
 
     private sealed record BoxSeed(int Number, string Name, SlideSeed[] Slides);
 
     private sealed record GroupSeed(string Name, BoxSeed[] Boxes);
+
+    private const string SyntheticNotice =
+        "Imágenes sintéticas, dibujadas a escala para esta demostración: no son fotografías.";
+
+    /// <summary>Calibration of the images drawn by Scripts/generate_demo_images.py.</summary>
+    private static readonly Dictionary<int, decimal> MicronsPerPixelByObjective =
+        new() { [4] = 1.5m, [10] = 0.6m, [40] = 0.15m, [100] = 0.06m };
 
     private static readonly GroupSeed[] Collection =
     [
@@ -24,14 +33,16 @@ public static class DemoDataSeeder
             new(1, "Cianobacterias",
             [
                 new("1TB01", "Gloeocapsa", "Colonias de células esféricas envueltas en vainas gelatinosas.",
-                    "Vainas concéntricas visibles a 400x."),
-                new("1TB02", "Nostoc", "Filamentos en forma de rosario con heterocistos intercalados."),
+                    "Vainas concéntricas visibles a 400x.", Objectives: [10, 40, 100]),
+                new("1TB02", "Nostoc", "Filamentos en forma de rosario con heterocistos intercalados.",
+                    Objectives: [10, 40, 100]),
                 new("1TB03", "Oscillatoria", "Tricomas rectos sin vaina, con movimiento oscilatorio.",
                     "Se observa deslizamiento en preparación fresca."),
             ]),
             new(2, "Bacterias Gram",
             [
-                new("2TB01", "Staphylococcus aureus", "Cocos Gram positivos agrupados en racimos.", Stain: "Gram"),
+                new("2TB01", "Staphylococcus aureus", "Cocos Gram positivos agrupados en racimos.", Stain: "Gram",
+                    Objectives: [40, 100]),
                 new("2TB02", "Escherichia coli", "Bacilos cortos Gram negativos.", Stain: "Gram"),
             ]),
         ]),
@@ -40,13 +51,14 @@ public static class DemoDataSeeder
             new(3, "Algas verdes",
             [
                 new("3PR01", "Spirogyra", "Filamentos con cloroplastos en espiral.",
-                    "Conjugación escalariforme en algunos filamentos."),
-                new("3PR02", "Volvox", "Colonias esféricas móviles con colonias hijas en el interior."),
+                    "Cloroplastos helicoidales y un núcleo en el centro de cada célula.", Objectives: [4, 10, 40]),
+                new("3PR02", "Volvox", "Colonias esféricas móviles con colonias hijas en el interior.",
+                    Objectives: [4, 10, 40]),
             ]),
             new(4, "Protozoos",
             [
                 new("4PR01", "Paramecium", "Ciliado en forma de suela de zapato.",
-                    "Vacuolas contráctiles visibles."),
+                    "Vacuolas contráctiles visibles.", Objectives: [4, 10, 40]),
                 new("4PR02", "Amoeba proteus", "Ameba de gran tamaño con pseudópodos lobulados."),
                 new("4PR03", "Euglena", "Flagelado con estigma rojo y cloroplastos."),
             ]),
@@ -73,9 +85,12 @@ public static class DemoDataSeeder
         ]),
     ];
 
-    /// <summary>Seeds the sample collection if the database has no groups yet.</summary>
+    /// <summary>
+    /// Seeds the sample collection if the database has no groups yet. With a storage it also adds the
+    /// sample images, which the image worker then processes like any upload.
+    /// </summary>
     /// <returns>True if data was inserted.</returns>
-    public static async Task<bool> SeedAsync(AppDbContext db, CancellationToken ct = default)
+    public static async Task<bool> SeedAsync(AppDbContext db, IFileStorageService? storage = null, CancellationToken ct = default)
     {
         if (await db.Groups.AnyAsync(ct)) return false;
 
@@ -93,20 +108,65 @@ public static class DemoDataSeeder
 
                 foreach (var s in boxSeed.Slides)
                 {
-                    db.Slides.Add(new Slide(
+                    var observations = s.Objectives is null ? s.Observations : $"{s.Observations} {SyntheticNotice}".Trim();
+                    var slide = new Slide(
                         SlideCode.Create(s.Code),
                         SlideName.Create(s.Name),
                         box.Id,
                         Text.Create(s.Description),
-                        s.Observations is null ? null : Text.Create(s.Observations))
+                        observations is null ? null : Text.Create(observations))
                     {
                         Stain = s.Stain is null ? null : Stain.Create(s.Stain),
                         IsPublished = s.Published,
-                    });
+                    };
+                    db.Slides.Add(slide);
+                    if (storage is not null) await AddImagesAsync(slide, s, storage);
                 }
                 await db.SaveChangesAsync(ct);
             }
         }
         return true;
     }
+
+    /// <summary>Saves again the sample images whose file is gone, and queues them. Returns how many there were.</summary>
+    public static async Task<int> RestoreLostImagesAsync(AppDbContext db, IFileStorageService storage, CancellationToken ct = default)
+    {
+        var restored = 0;
+        foreach (var image in await db.Images.AsNoTracking().ToListAsync(ct))
+        {
+            await using var file = OpenSample(image.FileName.Value);
+            if (file is null) continue;
+            await using (var stored = await storage.OpenAsync(image.FileUrl.Value, cancellationToken: ct))
+                if (stored is not null) continue;
+
+            var fileUrl = ImageUrl.Create(await storage.SaveAsync(file, image.FileName.Value));
+            await db.Images.Where(i => i.Id == image.Id).ExecuteUpdateAsync(s => s
+                .SetProperty(i => i.FileUrl, fileUrl)
+                .SetProperty(i => i.Status, ImageStatus.Processing)
+                .SetProperty(i => i.ProcessingError, (ImageProcessingError?)null)
+                .SetProperty(i => i.ProcessingAttempts, 0), ct);
+            restored++;
+        }
+        return restored;
+    }
+
+    private static async Task AddImagesAsync(Slide slide, SlideSeed seed, IFileStorageService storage)
+    {
+        foreach (var (objective, index) in (seed.Objectives ?? []).Select((o, i) => (o, i)))
+        {
+            var fileName = $"{seed.Code}_{objective}x.jpg";
+            await using var file = OpenSample(fileName)
+                ?? throw new InvalidOperationException($"Demo image {fileName} is not embedded in the assembly.");
+            var fileUrl = await storage.SaveAsync(file, fileName);
+            // The slide is not saved yet: EF Core sets the foreign key through the collection.
+            slide.Images.Add(new Image(ImageUrl.Create(fileUrl), ImageFileName.Create(fileName), ImageOrder.Create(index + 1), 0)
+            {
+                Objective = Objective.Create(objective),
+                MicronsPerPixel = MicronsPerPixel.Create(MicronsPerPixelByObjective[objective]),
+            });
+        }
+    }
+
+    private static Stream? OpenSample(string fileName) =>
+        Assembly.GetExecutingAssembly().GetManifestResourceStream("DemoImages/" + fileName);
 }
