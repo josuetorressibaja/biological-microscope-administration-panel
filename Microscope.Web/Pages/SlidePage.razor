@@ -1,0 +1,70 @@
+@page "/laminas/{Id:int}"
+@inject ISlideService Slides
+
+@if (_slide is null)
+{
+    <PageTitle>Lámina no encontrada · Microscopio Virtual</PageTitle>
+    <NotFoundMessage Title="Esta lámina no está disponible" />
+}
+else
+{
+    <PageTitle>@_slide.Name · Microscopio Virtual</PageTitle>
+    <HeadContent>
+        <meta name="description" content="@(_slide.Description ?? $"Lámina {_slide.Code} en el microscopio virtual.")" />
+    </HeadContent>
+
+    <div class="slide-heading">
+        <a href="">← Colección</a>
+        <h1>@_slide.Name</h1>
+        <span class="code">@_slide.Code</span>
+    </div>
+
+    @if (_slide.Images.Count > 0)
+    {
+        <MicroscopeViewer Slide="ToViewer(_slide)" @rendermode="InteractiveWebAssembly" />
+    }
+    else
+    {
+        <section class="empty">
+            <h2>Esta lámina todavía no tiene imágenes</h2>
+            <p>Mientras tanto puede leer su ficha o <a href="">ver otra lámina</a>.</p>
+        </section>
+    }
+
+    <section class="record">
+        <div>
+            <h2>Ficha de la lámina</h2>
+            <p>@(_slide.Description ?? "Sin descripción.")</p>
+            @if (_slide.Observations is not null)
+            {
+                <h3>Observaciones</h3>
+                <p>@_slide.Observations</p>
+            }
+        </div>
+        <dl>
+            <dt>Grupo</dt><dd>@_slide.GroupName</dd>
+            <dt>Caja</dt><dd>@_slide.BoxName</dd>
+            <dt>Tinción</dt><dd>@(_slide.Stain ?? "No registrada")</dd>
+        </dl>
+    </section>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+    [CascadingParameter] private Microsoft.AspNetCore.Http.HttpContext? HttpContext { get; set; }
+
+    private PublicSlideResponse? _slide;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Un borrador responde igual que una lámina que no existe.
+        if (await Slides.FindPublishedByIdAsync(Id) is { } slide)
+            _slide = PublicCollectionMapper.ToSlide(slide);
+        else if (HttpContext is not null)
+            HttpContext.Response.StatusCode = 404;
+    }
+
+    private static ViewerSlide ToViewer(PublicSlideResponse slide) => new(slide.Code, slide.Name,
+        slide.Images.Select(i => new ViewerImage(
+            i.Id, i.TilesUrl, i.ThumbnailUrl, i.Width, i.Height, i.Objective, (double?)i.MicronsPerPixel)).ToList());
+}

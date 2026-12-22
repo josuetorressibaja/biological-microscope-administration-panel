@@ -1,0 +1,100 @@
+@page "/"
+@inject ISlideService Slides
+
+<PageTitle>Microscopio Virtual</PageTitle>
+<HeadContent>
+    <meta name="description" content="Explore láminas de microbiología y botánica desde el navegador: cambie de objetivo, enfoque y mida estructuras en micrómetros." />
+</HeadContent>
+
+<section class="intro">
+    <h1>Elija una lámina y póngala bajo el microscopio</h1>
+    <p>Cambie de objetivo, enfoque, ajuste la luz y mida estructuras en micrómetros, sin salir del navegador.</p>
+</section>
+
+<form class="search" method="get" role="search" data-enhance>
+    <label class="grow">
+        <span>Buscar</span>
+        <input type="search" name="q" value="@Text" placeholder="Nombre, código o caja" />
+    </label>
+    <label>
+        <span>Grupo</span>
+        <select name="grupo">
+            <option value="">Todos</option>
+            @foreach (var group in _collection.Groups)
+            {
+                <option value="@group.Id" selected="@(group.Id == GroupId)">@group.Name</option>
+            }
+        </select>
+    </label>
+    <label>
+        <span>Tinción</span>
+        <select name="tincion">
+            <option value="">Todas</option>
+            @foreach (var stain in _stains)
+            {
+                <option value="@stain" selected="@(stain == Stain)">@stain</option>
+            }
+        </select>
+    </label>
+    <button type="submit">Buscar</button>
+    @if (!_filter.IsEmpty)
+    {
+        <a href="">Quitar filtros</a>
+    }
+</form>
+
+@if (_groups.Count == 0)
+{
+    <section class="empty">
+        @if (_filter.IsEmpty)
+        {
+            <h2>Todavía no hay láminas publicadas</h2>
+            <p>Las que el laboratorio publique desde el panel aparecerán aquí.</p>
+        }
+        else
+        {
+            <h2>Ninguna lámina coincide</h2>
+            <p>Pruebe con menos palabras o <a href="">quite los filtros</a>.</p>
+        }
+    </section>
+}
+
+@foreach (var group in _groups)
+{
+    <section class="group" aria-labelledby="grupo-@group.Id">
+        <h2 id="grupo-@group.Id">@group.Name</h2>
+        @foreach (var box in group.Boxes)
+        {
+            <h3>Caja @box.Number: @box.Name</h3>
+            <div class="tray">
+                @foreach (var slide in box.Slides)
+                {
+                    <GlassSlide Slide="slide" />
+                }
+            </div>
+        }
+    </section>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "q")] private string? Text { get; set; }
+    [SupplyParameterFromQuery(Name = "tincion")] private string? Stain { get; set; }
+    // Texto y no int?: un valor inválido en la dirección debe ignorarse, no dar error.
+    [SupplyParameterFromQuery(Name = "grupo")] private string? Group { get; set; }
+
+    private int? GroupId => int.TryParse(Group, out var id) ? id : null;
+
+    private PublicCollectionResponse _collection = new([]);
+    private CatalogFilter _filter = new(null, null, null);
+    private List<PublicGroupResponse> _groups = [];
+    private List<string> _stains = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _collection = PublicCollectionMapper.ToCollection(await Slides.ListPublishedAsync());
+        _stains = _collection.Groups.SelectMany(g => g.Boxes).SelectMany(b => b.Slides)
+            .Select(s => s.Stain).OfType<string>().Distinct().Order().ToList();
+        _filter = new CatalogFilter(Text, Stain, GroupId);
+        _groups = _filter.Apply(_collection);
+    }
+}
