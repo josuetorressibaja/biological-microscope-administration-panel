@@ -20,6 +20,12 @@ public class Slide
     /// <summary>Optional observations from the sample. Mutable after creation (RF-3).</summary>
     public Text? Observations { get; set; }
 
+    /// <summary>Optional staining technique used on the sample. Mutable after creation.</summary>
+    public Stain? Stain { get; set; }
+
+    /// <summary>Whether the slide is visible in the public virtual microscope. New slides start as drafts.</summary>
+    public bool IsPublished { get; set; }
+
     /// <summary>Foreign key to the physical box containing this slide.</summary>
     public int BoxId { get; }
 

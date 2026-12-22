@@ -13,7 +13,11 @@ internal class InMemorySlideRepository : ISlideRepository
     public Task<Slide> CreateAsync(Slide slide)
     {
         var created = new Slide(++_nextId, slide.Code, slide.Name, slide.BoxId,
-            slide.Description, slide.Observations);
+            slide.Description, slide.Observations)
+        {
+            Stain = slide.Stain,
+            IsPublished = slide.IsPublished,
+        };
         _slides.Add(created);
         return Task.FromResult(created);
     }
@@ -43,6 +47,12 @@ internal class InMemorySlideRepository : ISlideRepository
         var items = matched.Skip((page - 1) * pageSize).Take(pageSize).ToList();
         return Task.FromResult((items, matched.Count));
     }
+
+    public Task<List<Slide>> ListPublishedAsync() =>
+        Task.FromResult(_slides.Where(s => s.IsPublished).ToList());
+
+    public Task<Slide?> ReadPublishedAsync(int id) =>
+        Task.FromResult(_slides.FirstOrDefault(s => s.Id == id && s.IsPublished));
 
     public Task<Slide> UpdateAsync(Slide slide)
     {

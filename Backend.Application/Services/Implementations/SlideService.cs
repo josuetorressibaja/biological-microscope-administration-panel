@@ -11,6 +11,8 @@ internal class SlideService(ISlideRepository repository) : ISlideService
     public Task<List<Slide>> FindByBoxAsync(int boxId) => repository.ListByBoxAsync(boxId);
     public Task<(List<Slide> Items, int TotalCount)> SearchAsync(string? search, int? boxId, int page, int pageSize) =>
         repository.SearchAsync(search, boxId, page, pageSize);
+    public Task<List<Slide>> ListPublishedAsync() => repository.ListPublishedAsync();
+    public Task<Slide?> FindPublishedByIdAsync(int id) => repository.ReadPublishedAsync(id);
     public Task<Slide> UpdateAsync(Slide slide) => repository.UpdateAsync(slide);
     public Task DeleteAsync(int id) => repository.DeleteAsync(id);
 }

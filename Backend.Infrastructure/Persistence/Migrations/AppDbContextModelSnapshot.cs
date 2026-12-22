@@ -289,6 +289,15 @@ namespace UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Persistence.Migration
                         .HasColumnType("character varying(500)")
                         .HasColumnName("url_archivo");
 
+                    b.Property<decimal?>("MicronsPerPixel")
+                        .HasPrecision(10, 5)
+                        .HasColumnType("numeric(10,5)")
+                        .HasColumnName("micras_por_pixel");
+
+                    b.Property<int?>("Objective")
+                        .HasColumnType("integer")
+                        .HasColumnName("objetivo");
+
                     b.Property<int>("Order")
                         .HasColumnType("integer")
                         .HasColumnName("orden");
@@ -307,6 +316,8 @@ namespace UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Persistence.Migration
 
                     b.ToTable("imagen", null, t =>
                         {
+                            t.HasCheckConstraint("CK_imagen_objetivo", "objetivo IN (4, 10, 40, 100)");
+
                             t.HasCheckConstraint("CK_imagen_orden", "orden >= 1 AND orden <= 6");
                         });
                 });
@@ -334,6 +345,10 @@ namespace UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Persistence.Migration
                         .HasColumnType("text")
                         .HasColumnName("descripcion");
 
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("boolean")
+                        .HasColumnName("publicada");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -343,6 +358,11 @@ namespace UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Persistence.Migration
                     b.Property<string>("Observations")
                         .HasColumnType("text")
                         .HasColumnName("observaciones");
+
+                    b.Property<string>("Stain")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("tincion");
 
                     b.HasKey("Id");
 

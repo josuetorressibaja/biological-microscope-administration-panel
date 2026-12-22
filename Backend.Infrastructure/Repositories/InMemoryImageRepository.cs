@@ -13,7 +13,11 @@ internal class InMemoryImageRepository : IImageRepository
     public Task<Image> CreateAsync(Image image)
     {
         var created = new Image(++_nextId, image.FileUrl, image.FileName, image.Order,
-            image.UploadedAt, image.SlideId);
+            image.UploadedAt, image.SlideId)
+        {
+            Objective = image.Objective,
+            MicronsPerPixel = image.MicronsPerPixel,
+        };
         _images.Add(created);
         return Task.FromResult(created);
     }

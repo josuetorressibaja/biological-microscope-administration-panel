@@ -14,7 +14,7 @@ public interface IImageRepository
     /// <summary>Returns all images for the given slide, ordered by <see cref="Image.Order"/>.</summary>
     Task<List<Image>> ListBySlideAsync(int slideId);
 
-    /// <summary>Updates the order of an existing image and returns the updated entity.</summary>
+    /// <summary>Updates the order, objective and calibration of an existing image and returns the updated entity.</summary>
     Task<Image> UpdateAsync(Image image);
 
     /// <summary>Deletes the image with the given id.</summary>

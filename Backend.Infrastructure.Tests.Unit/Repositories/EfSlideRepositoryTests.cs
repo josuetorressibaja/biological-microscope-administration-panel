@@ -206,4 +206,48 @@ public class EfSlideRepositoryTests
         // Act & Assert
         await Assert.ThrowsAsync<NotFoundException>(() => repository.DeleteAsync(1));
     }
+
+    [Fact]
+    public async Task UpdateAsync_PersistsStainAndPublication()
+    {
+        // Arrange
+        using var database = new SqliteTestDatabase();
+        var repository = new EfSlideRepository(database.Context);
+        var slide = await repository.CreateAsync(NewSlide(await SeedBoxAsync(database.Context)));
+        slide.Stain = Stain.Create("Gram");
+        slide.IsPublished = true;
+
+        // Act
+        await repository.UpdateAsync(slide);
+        database.Context.ChangeTracker.Clear();
+        var result = await repository.ReadAsync(slide.Id);
+
+        // Assert
+        Assert.Equal("Gram", result!.Stain!.Value);
+        Assert.True(result.IsPublished);
+    }
+
+    [Fact]
+    public async Task PublishedQueries_SkipDraftsAndLoadBoxAndGroup()
+    {
+        // Arrange
+        using var database = new SqliteTestDatabase();
+        var repository = new EfSlideRepository(database.Context);
+        var boxId = await SeedBoxAsync(database.Context);
+        var draft = await repository.CreateAsync(NewSlide(boxId, "DRAFT"));
+        var published = NewSlide(boxId, "PUB");
+        published.IsPublished = true;
+        await repository.CreateAsync(published);
+        database.Context.ChangeTracker.Clear();
+
+        // Act
+        var list = await repository.ListPublishedAsync();
+        var hidden = await repository.ReadPublishedAsync(draft.Id);
+
+        // Assert
+        var slide = Assert.Single(list);
+        Assert.Equal(published.Id, slide.Id);
+        Assert.Equal("Bacteria", slide.Box.Group.Name.Value);
+        Assert.Null(hidden);
+    }
 }

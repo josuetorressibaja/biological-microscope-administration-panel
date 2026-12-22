@@ -10,7 +10,8 @@ namespace UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Persistence;
 /// </summary>
 public static class DemoDataSeeder
 {
-    private sealed record SlideSeed(string Code, string Name, string Description, string? Observations = null);
+    private sealed record SlideSeed(string Code, string Name, string Description, string? Observations = null,
+        string? Stain = null, bool Published = true);
 
     private sealed record BoxSeed(int Number, string Name, SlideSeed[] Slides);
 
@@ -30,8 +31,8 @@ public static class DemoDataSeeder
             ]),
             new(2, "Bacterias Gram",
             [
-                new("2TB01", "Staphylococcus aureus", "Cocos Gram positivos agrupados en racimos."),
-                new("2TB02", "Escherichia coli", "Bacilos cortos Gram negativos."),
+                new("2TB01", "Staphylococcus aureus", "Cocos Gram positivos agrupados en racimos.", Stain: "Gram"),
+                new("2TB02", "Escherichia coli", "Bacilos cortos Gram negativos.", Stain: "Gram"),
             ]),
         ]),
         new("Protistas",
@@ -54,17 +55,20 @@ public static class DemoDataSeeder
         [
             new(5, "Mohos",
             [
-                new("5HG01", "Rhizopus", "Esporangios negros sobre esporangióforos con rizoides."),
-                new("5HG02", "Penicillium", "Conidióforos ramificados en forma de pincel."),
+                new("5HG01", "Rhizopus", "Esporangios negros sobre esporangióforos con rizoides.",
+                    Stain: "Azul de lactofenol"),
+                new("5HG02", "Penicillium", "Conidióforos ramificados en forma de pincel.",
+                    Stain: "Azul de lactofenol"),
             ]),
         ]),
         new("Tejidos vegetales",
         [
             new(6, "Cortes histológicos",
             [
-                new("6TV01", "Tallo de monocotiledónea", "Corte transversal con haces vasculares dispersos."),
+                new("6TV01", "Tallo de monocotiledónea", "Corte transversal con haces vasculares dispersos.",
+                    Stain: "Safranina y verde rápido"),
                 new("6TV02", "Hoja de dicotiledónea", "Corte transversal con mesófilo en empalizada y esponjoso.",
-                    "Estomas en la epidermis inferior."),
+                    "Estomas en la epidermis inferior.", "Safranina y verde rápido", Published: false),
             ]),
         ]),
     ];
@@ -94,7 +98,11 @@ public static class DemoDataSeeder
                         SlideName.Create(s.Name),
                         box.Id,
                         Text.Create(s.Description),
-                        s.Observations is null ? null : Text.Create(s.Observations)));
+                        s.Observations is null ? null : Text.Create(s.Observations))
+                    {
+                        Stain = s.Stain is null ? null : Stain.Create(s.Stain),
+                        IsPublished = s.Published,
+                    });
                 }
                 await db.SaveChangesAsync(ct);
             }

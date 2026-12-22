@@ -47,6 +47,18 @@ internal sealed class SlideConfiguration : IEntityTypeConfiguration<Slide>
             .IsRequired(false)
             .HasConversion(textConverter);
 
+        builder.Property(s => s.Stain)
+            .HasColumnName("tincion")
+            .HasMaxLength(Stain.MaxLength)
+            .IsRequired(false)
+            .HasConversion(new ValueConverter<Stain, string>(
+                vo => vo.Value,
+                s => Stain.Create(s)));
+
+        builder.Property(s => s.IsPublished)
+            .HasColumnName("publicada")
+            .IsRequired();
+
         builder.Property(s => s.BoxId)
             .HasColumnName("caja_id")
             .IsRequired();

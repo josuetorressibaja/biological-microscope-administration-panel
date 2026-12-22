@@ -17,6 +17,12 @@ public class Image
     /// <summary>Display position within the slide (1–6). Mutable after creation (RF-3).</summary>
     public ImageOrder Order { get; set; } = null!;
 
+    /// <summary>Objective the image was taken with, if known. Mutable after creation.</summary>
+    public Objective? Objective { get; set; }
+
+    /// <summary>Calibration of the image, if known. Mutable after creation.</summary>
+    public MicronsPerPixel? MicronsPerPixel { get; set; }
+
     /// <summary>UTC date and time when the image was uploaded to the system.</summary>
     public DateTime UploadedAt { get; }
 
