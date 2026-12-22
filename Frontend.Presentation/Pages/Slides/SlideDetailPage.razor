@@ -37,6 +37,12 @@ else
                         <MudButton Href="@MicroscopeUrl" Target="_blank" StartIcon="@Icons.Material.Filled.Biotech">
                             Ver en el microscopio
                         </MudButton>
+                        <MudTooltip Text="Los estudiantes verán en su pantalla lo mismo que usted en el microscopio.">
+                            <MudButton StartIcon="@Icons.Material.Filled.CoPresent" OnClick="StartClass"
+                                       Disabled="@(_startingClass || !_images.Any(i => i.IsReady))">
+                                Iniciar clase
+                            </MudButton>
+                        </MudTooltip>
                     }
                     @if (_canEdit)
                     {
@@ -201,6 +207,7 @@ else
     private GroupDto? _group;
     private bool _loading = true;
     private bool _publishing;
+    private bool _startingClass;
     private List<ImageDto> _images = [];
     private MudDropContainer<ImageDto>? _dropContainer;
 
@@ -299,6 +306,22 @@ else
                 await Load();
             }
             catch (Exception ex) { Snackbar.Add($"Error al actualizar: {ex.Message}", Severity.Error); }
+        }
+    }
+
+    private async Task StartClass()
+    {
+        _startingClass = true;
+        try
+        {
+            var started = await SlideService.StartClassAsync(Id);
+            // La llave va después del #, que el navegador no envía al servidor.
+            Nav.NavigateTo($"{ServerUrl}/clase/{started.Code}#guia={started.HostKey}", forceLoad: true);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"No se pudo iniciar la clase: {ex.Message}", Severity.Error);
+            _startingClass = false;
         }
     }
 

@@ -48,4 +48,10 @@ internal sealed class SlideRepository(BioMicroscopeApiClient client) : ISlideRep
         Map(await client.UpdateSlidePublicationAsync(id, new UpdateSlidePublicationRequest(isPublished)));
 
     public Task DeleteAsync(int id) => client.DeleteSlideAsync(id);
+
+    public async Task<StartedClassDto> StartClassAsync(int id)
+    {
+        var r = await client.StartClassAsync(new StartClassRequest(id));
+        return new StartedClassDto(r.Code, r.HostKey);
+    }
 }

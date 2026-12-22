@@ -13,4 +13,5 @@ internal class SlideService(ISlideRepository repository) : ISlideService
     public Task<SlideDto> UpdateAsync(int id, UpdateSlideDto dto) => repository.UpdateAsync(id, dto);
     public Task<SlideDto> SetPublishedAsync(int id, bool isPublished) => repository.SetPublishedAsync(id, isPublished);
     public Task DeleteAsync(int id) => repository.DeleteAsync(id);
+    public Task<StartedClassDto> StartClassAsync(int id) => repository.StartClassAsync(id);
 }
