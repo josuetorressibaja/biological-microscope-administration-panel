@@ -62,6 +62,9 @@ internal class InMemoryImageRepository : IImageRepository
             i.ProcessingError = error;
         });
 
+    public Task<bool> SetFirstViewedAsync(int id, DateTime viewedAt) =>
+        Apply(i => i.Id == id && i.FirstViewedAt is null, i => i.FirstViewedAt = viewedAt);
+
     public Task<bool> RequeueAsync(int id) =>
         Apply(i => i.Id == id && i.Status == ImageStatus.Failed, i =>
         {

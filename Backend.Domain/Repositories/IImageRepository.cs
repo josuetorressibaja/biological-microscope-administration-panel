@@ -28,6 +28,9 @@ public interface IImageRepository
     /// <summary>Marks an image as failed. Returns false if it no longer exists.</summary>
     Task<bool> SetFailedAsync(int id, ImageProcessingError error);
 
+    /// <summary>Records the first time an image was seen. Returns false if it already had been.</summary>
+    Task<bool> SetFirstViewedAsync(int id, DateTime viewedAt);
+
     /// <summary>Queues a failed image for processing again. Returns false if it is not in a failed state.</summary>
     Task<bool> RequeueAsync(int id);
 

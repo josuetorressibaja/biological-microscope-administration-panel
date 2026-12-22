@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using UCR.EB.BioMicroscopeAdmin.Backend.Application.Diagnostics;
 using UCR.EB.BioMicroscopeAdmin.Backend.Application.Services;
 using UCR.EB.BioMicroscopeAdmin.Backend.Domain.Entities;
 using UCR.EB.BioMicroscopeAdmin.Backend.Domain.Repositories;
@@ -87,19 +89,34 @@ internal sealed class ImageWorker(
             return;
         }
 
+        using var activity = Telemetry.StartImageStep("process image", image.TraceParent, image.Id);
+        activity?.SetTag("image.attempt", image.ProcessingAttempts);
+        var startedAt = Stopwatch.GetTimestamp();
+        void Finish(string outcome, Exception? error = null)
+        {
+            Telemetry.ProcessingDuration.Record(Stopwatch.GetElapsedTime(startedAt).TotalSeconds,
+                new KeyValuePair<string, object?>("outcome", outcome));
+            if (error is null) return;
+            activity?.AddException(error);
+            activity?.SetStatus(ActivityStatusCode.Error, error.Message);
+        }
+
         int width, height;
         try
         {
             (width, height) = await processor.ProcessAsync(image.FileUrl.Value, cancellationToken);
+            Finish("ready");
         }
         catch (ImageRejectedException ex)
         {
+            Finish("rejected", ex);
             logger.LogWarning(ex, "Image {ImageId} can't be processed: {Error}", image.Id, ex.Error);
             await images.SetFailedAsync(image.Id, ex.Error);
             return;
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
+            Finish("failed", ex);
             logger.LogError(ex, "Processing image {ImageId} failed (attempt {Attempt}/{MaxAttempts})",
                 image.Id, image.ProcessingAttempts, MaxAttempts);
             await Task.Delay(RetryDelay, cancellationToken);

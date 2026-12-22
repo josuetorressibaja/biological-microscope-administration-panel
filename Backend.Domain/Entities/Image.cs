@@ -38,6 +38,12 @@ public class Image
     /// <summary>Height in pixels. Known once the image is ready.</summary>
     public int? Height { get; set; }
 
+    /// <summary>UTC date and time when someone first saw the image in the virtual microscope.</summary>
+    public DateTime? FirstViewedAt { get; set; }
+
+    /// <summary>Trace the upload belongs to (W3C traceparent), so that later steps can join it.</summary>
+    public string? TraceParent { get; set; }
+
     /// <summary>UTC date and time when the image was uploaded to the system.</summary>
     public DateTime UploadedAt { get; }
 

@@ -15,6 +15,7 @@ public static class DependencyInjection
         services.AddScoped<ISlideService, SlideService>();
         services.AddScoped<IImageService, ImageService>();
         services.AddScoped<IAnnotationService, AnnotationService>();
+        services.AddScoped<IUsageService, UsageService>();
         services.AddSingleton<ILiveClassService, LiveClassService>();
         return services;
     }

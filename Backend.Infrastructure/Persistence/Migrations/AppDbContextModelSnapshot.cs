@@ -335,6 +335,10 @@ namespace UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Persistence.Migration
                         .HasColumnType("character varying(500)")
                         .HasColumnName("url_archivo");
 
+                    b.Property<DateTime?>("FirstViewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("primera_vista");
+
                     b.Property<int?>("Height")
                         .HasColumnType("integer")
                         .HasColumnName("alto");
@@ -370,6 +374,11 @@ namespace UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Persistence.Migration
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("estado");
+
+                    b.Property<string>("TraceParent")
+                        .HasMaxLength(55)
+                        .HasColumnType("character varying(55)")
+                        .HasColumnName("traza");
 
                     b.Property<DateTime>("UploadedAt")
                         .HasColumnType("timestamp with time zone")
@@ -460,6 +469,32 @@ namespace UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Persistence.Migration
                     b.HasIndex("BoxId");
 
                     b.ToTable("lamina", (string)null);
+                });
+
+            modelBuilder.Entity("UCR.EB.BioMicroscopeAdmin.Backend.Domain.Entities.SlideUsage", b =>
+                {
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha");
+
+                    b.Property<int>("SlideId")
+                        .HasColumnType("integer")
+                        .HasColumnName("lamina_id");
+
+                    b.Property<string>("Event")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("evento");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer")
+                        .HasColumnName("cantidad");
+
+                    b.HasKey("Date", "SlideId", "Event");
+
+                    b.HasIndex("SlideId");
+
+                    b.ToTable("uso_lamina", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
@@ -553,6 +588,15 @@ namespace UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Persistence.Migration
                         .IsRequired();
 
                     b.Navigation("Box");
+                });
+
+            modelBuilder.Entity("UCR.EB.BioMicroscopeAdmin.Backend.Domain.Entities.SlideUsage", b =>
+                {
+                    b.HasOne("UCR.EB.BioMicroscopeAdmin.Backend.Domain.Entities.Slide", null)
+                        .WithMany()
+                        .HasForeignKey("SlideId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("UCR.EB.BioMicroscopeAdmin.Backend.Domain.Entities.Box", b =>
