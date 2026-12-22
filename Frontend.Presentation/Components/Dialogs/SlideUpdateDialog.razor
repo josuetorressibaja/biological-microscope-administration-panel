@@ -4,6 +4,7 @@
         <MudForm @ref="_form">
             <MudTextField @bind-Value="_description" Label="Descripción" Lines="3" Variant="Variant.Outlined" />
             <MudTextField @bind-Value="_observations" Label="Observaciones" Lines="3" Class="mt-3" Variant="Variant.Outlined" />
+            <MudTextField @bind-Value="_stain" Label="Tinción" MaxLength="100" Placeholder="Ej.: Gram, azul de lactofenol" Class="mt-3" Variant="Variant.Outlined" />
         </MudForm>
     </DialogContent>
     <DialogActions>
@@ -17,22 +18,26 @@
 
     [Parameter] public string? Description { get; set; }
     [Parameter] public string? Observations { get; set; }
+    [Parameter] public string? Stain { get; set; }
 
     private MudForm _form = null!;
     private string? _description;
     private string? _observations;
+    private string? _stain;
 
     protected override void OnInitialized()
     {
         _description = Description;
         _observations = Observations;
+        _stain = Stain;
     }
 
     private void Submit()
     {
         MudDialog.Close(DialogResult.Ok(new UpdateSlideDto(
             string.IsNullOrWhiteSpace(_description) ? null : _description,
-            string.IsNullOrWhiteSpace(_observations) ? null : _observations)));
+            string.IsNullOrWhiteSpace(_observations) ? null : _observations,
+            string.IsNullOrWhiteSpace(_stain) ? null : _stain)));
     }
 
     private void Cancel() => MudDialog.Cancel();

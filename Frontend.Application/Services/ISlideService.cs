@@ -9,5 +9,6 @@ public interface ISlideService
     Task<PagedSlidesDto> SearchAsync(string? search, int? boxId, int page, int pageSize);
     Task<SlideDto> CreateAsync(CreateSlideDto dto);
     Task<SlideDto> UpdateAsync(int id, UpdateSlideDto dto);
+    Task<SlideDto> SetPublishedAsync(int id, bool isPublished);
     Task DeleteAsync(int id);
 }

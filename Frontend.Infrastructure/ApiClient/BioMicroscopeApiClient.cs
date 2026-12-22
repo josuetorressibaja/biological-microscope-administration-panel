@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Json;
 
 namespace UCR.EB.BioMicroscopeAdmin.Frontend.Infrastructure.ApiClient;
@@ -90,6 +91,9 @@ internal sealed class BioMicroscopeApiClient(HttpClient http)
     public async Task<SlideResponse> UpdateSlideAsync(int id, UpdateSlideRequest body) =>
         await ReadCreatedAsync<SlideResponse>(await http.PutAsJsonAsync($"api/slides/{id}", body));
 
+    public async Task<SlideResponse> UpdateSlidePublicationAsync(int id, UpdateSlidePublicationRequest body) =>
+        await ReadCreatedAsync<SlideResponse>(await http.PutAsJsonAsync($"api/slides/{id}/publication", body));
+
     public async Task DeleteSlideAsync(int id) =>
         (await http.DeleteAsync($"api/slides/{id}")).EnsureSuccessStatusCode();
 
@@ -97,18 +101,26 @@ internal sealed class BioMicroscopeApiClient(HttpClient http)
     public Task<List<ImageResponse>?> GetImagesAsync(int slideId) =>
         http.GetFromJsonAsync<List<ImageResponse>>($"api/slides/{slideId}/images");
 
-    public async Task<ImageResponse> UploadImageAsync(int slideId, Stream fileStream, string fileName, int order)
+    public async Task<ImageResponse> UploadImageAsync(int slideId, Stream fileStream, string fileName, int order,
+        int? objective, decimal? micronsPerPixel)
     {
         using var content = new MultipartFormDataContent();
         var fileContent = new StreamContent(fileStream);
         content.Add(fileContent, "file", fileName);
         content.Add(new StringContent(order.ToString()), "order");
+        if (objective is not null)
+            content.Add(new StringContent(objective.Value.ToString(CultureInfo.InvariantCulture)), "objective");
+        if (micronsPerPixel is not null)
+            content.Add(new StringContent(micronsPerPixel.Value.ToString(CultureInfo.InvariantCulture)), "micronsPerPixel");
         return await ReadCreatedAsync<ImageResponse>(
             await http.PostAsync($"api/slides/{slideId}/images", content));
     }
 
     public async Task<ImageResponse> UpdateImageOrderAsync(int id, UpdateImageOrderRequest body) =>
         await ReadCreatedAsync<ImageResponse>(await http.PutAsJsonAsync($"api/images/{id}", body));
+
+    public async Task<ImageResponse> UpdateImageCalibrationAsync(int id, UpdateImageCalibrationRequest body) =>
+        await ReadCreatedAsync<ImageResponse>(await http.PutAsJsonAsync($"api/images/{id}/calibration", body));
 
     public async Task DeleteImageAsync(int id) =>
         (await http.DeleteAsync($"api/images/{id}")).EnsureSuccessStatusCode();

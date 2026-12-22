@@ -5,7 +5,8 @@ namespace UCR.EB.BioMicroscopeAdmin.Frontend.Application.Services;
 public interface IImageService
 {
     Task<List<ImageDto>> ListBySlideAsync(int slideId);
-    Task<ImageDto> UploadAsync(int slideId, Stream fileStream, string fileName, int order);
+    Task<ImageDto> UploadAsync(int slideId, Stream fileStream, string fileName, int order, UpdateImageCalibrationDto calibration);
     Task<ImageDto> UpdateOrderAsync(int id, UpdateImageOrderDto dto);
+    Task<ImageDto> UpdateCalibrationAsync(int id, UpdateImageCalibrationDto dto);
     Task DeleteAsync(int id);
 }

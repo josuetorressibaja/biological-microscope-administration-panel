@@ -1,0 +1,9 @@
+<MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+         Color="@(IsPublished ? Color.Success : Color.Default)"
+         Icon="@(IsPublished ? Icons.Material.Filled.Public : Icons.Material.Filled.VisibilityOff)">
+    @(IsPublished ? "Publicada" : "Borrador")
+</MudChip>
+
+@code {
+    [Parameter] public bool IsPublished { get; set; }
+}

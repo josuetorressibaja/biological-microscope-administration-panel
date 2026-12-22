@@ -34,12 +34,16 @@
         <MudTh>Código</MudTh>
         <MudTh>Nombre</MudTh>
         <MudTh>Caja</MudTh>
+        <MudTh>Tinción</MudTh>
+        <MudTh>Estado</MudTh>
         <MudTh Style="text-align:right">Acciones</MudTh>
     </HeaderContent>
     <RowTemplate>
         <MudTd DataLabel="Código">@context.Code</MudTd>
         <MudTd DataLabel="Nombre">@context.Name</MudTd>
         <MudTd DataLabel="Caja">@BoxName(context.BoxId)</MudTd>
+        <MudTd DataLabel="Tinción">@(context.Stain ?? "—")</MudTd>
+        <MudTd DataLabel="Estado"><PublicationChip IsPublished="context.IsPublished" /></MudTd>
         <MudTd Style="text-align:right">
             <MudIconButton Icon="@Icons.Material.Filled.Visibility" Color="Color.Info" Size="Size.Small"
                            OnClick="@(() => ViewDetail(context))" />

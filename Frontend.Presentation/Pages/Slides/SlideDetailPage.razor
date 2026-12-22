@@ -28,17 +28,27 @@ else
 {
     <MudCard Class="mb-4">
         <MudCardContent>
-            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap">
                 <MudText Typo="Typo.h5">@_slide.Code - @_slide.Name</MudText>
                 @if (_canEdit)
                 {
-                    <MudButton Variant="Variant.Outlined" Color="Color.Primary"
-                               StartIcon="@Icons.Material.Filled.Edit" OnClick="EditSlide">
-                        Editar
-                    </MudButton>
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="4">
+                        <MudTooltip Text="Las láminas publicadas son visibles para cualquiera en el microscopio virtual.">
+                            <MudSwitch T="bool" Value="_slide.IsPublished" ValueChanged="SetPublished"
+                                       Label="Publicada" Color="Color.Success" Disabled="_publishing" />
+                        </MudTooltip>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                                   StartIcon="@Icons.Material.Filled.Edit" OnClick="EditSlide">
+                            Editar
+                        </MudButton>
+                    </MudStack>
+                }
+                else
+                {
+                    <PublicationChip IsPublished="_slide.IsPublished" />
                 }
             </MudStack>
-            <MudStack Row="true" Spacing="2" Class="mt-2">
+            <MudStack Row="true" Spacing="2" Class="mt-2" Wrap="Wrap.Wrap">
                 @if (_group is not null)
                 {
                     <MudChip T="string" Icon="@Icons.Material.Filled.Category" Color="Color.Secondary" Size="Size.Small">
@@ -49,6 +59,12 @@ else
                 {
                     <MudChip T="string" Icon="@Icons.Material.Filled.Inventory2" Color="Color.Info" Size="Size.Small">
                         Caja @_box.Number: @_box.Name
+                    </MudChip>
+                }
+                @if (_slide.Stain is not null)
+                {
+                    <MudChip T="string" Icon="@Icons.Material.Filled.WaterDrop" Color="Color.Tertiary" Size="Size.Small">
+                        Tinción: @_slide.Stain
                     </MudChip>
                 }
             </MudStack>
@@ -100,10 +116,23 @@ else
                     <MudCardContent>
                         <MudText Typo="Typo.body2">@context.FileName</MudText>
                         <MudChip T="string" Size="Size.Small" Color="Color.Primary">Orden: @context.Order</MudChip>
+                        @if (context.Objective is not null)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Secondary">@(context.Objective)x</MudChip>
+                        }
+                        @if (context.MicronsPerPixel is not null)
+                        {
+                            <MudChip T="string" Size="Size.Small">@context.MicronsPerPixel.Value.ToString("0.#####") µm/px</MudChip>
+                        }
                     </MudCardContent>
                     @if (_canEdit)
                     {
                         <MudCardActions>
+                            <MudTooltip Text="Objetivo y calibración">
+                                <MudIconButton Icon="@Icons.Material.Filled.Straighten" Color="Color.Primary"
+                                               aria-label="Objetivo y calibración"
+                                               OnClick="@(() => EditCalibration(context))" />
+                            </MudTooltip>
                             <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error"
                                            OnClick="@(() => DeleteImage(context))" />
                         </MudCardActions>
@@ -129,6 +158,7 @@ else
     private BoxDto? _box;
     private GroupDto? _group;
     private bool _loading = true;
+    private bool _publishing;
     private List<ImageDto> _images = [];
     private MudDropContainer<ImageDto>? _dropContainer;
 
@@ -173,7 +203,8 @@ else
         var parameters = new DialogParameters<SlideUpdateDialog>
         {
             { x => x.Description, _slide.Description },
-            { x => x.Observations, _slide.Observations }
+            { x => x.Observations, _slide.Observations },
+            { x => x.Stain, _slide.Stain }
         };
         var dialog = await DialogService.ShowAsync<SlideUpdateDialog>("Editar Lámina", parameters);
         var result = await dialog.Result;
@@ -186,6 +217,41 @@ else
                 await Load();
             }
             catch (Exception ex) { Snackbar.Add($"Error al actualizar: {ex.Message}", Severity.Error); }
+        }
+    }
+
+    private async Task SetPublished(bool isPublished)
+    {
+        if (_slide is null) return;
+        _publishing = true;
+        try
+        {
+            var updated = await SlideService.SetPublishedAsync(_slide.Id, isPublished);
+            _slide = _slide with { IsPublished = updated.IsPublished };
+            Snackbar.Add(isPublished ? "Lámina publicada." : "La lámina volvió a borrador.", Severity.Success);
+        }
+        catch (Exception ex) { Snackbar.Add($"Error al cambiar la publicación: {ex.Message}", Severity.Error); }
+        finally { _publishing = false; }
+    }
+
+    private async Task EditCalibration(ImageDto image)
+    {
+        var parameters = new DialogParameters<ImageCalibrationDialog>
+        {
+            { x => x.Objective, image.Objective },
+            { x => x.MicronsPerPixel, image.MicronsPerPixel }
+        };
+        var dialog = await DialogService.ShowAsync<ImageCalibrationDialog>("Objetivo y calibración", parameters);
+        var result = await dialog.Result;
+        if (result is not null && !result.Canceled && result.Data is UpdateImageCalibrationDto dto)
+        {
+            try
+            {
+                await ImageService.UpdateCalibrationAsync(image.Id, dto);
+                Snackbar.Add("Imagen actualizada.", Severity.Success);
+                await Load();
+            }
+            catch (Exception ex) { Snackbar.Add($"Error al actualizar la imagen: {ex.Message}", Severity.Error); }
         }
     }
 
@@ -206,7 +272,7 @@ else
                 using var ms = new MemoryStream();
                 await stream.CopyToAsync(ms);
                 ms.Position = 0;
-                await ImageService.UploadAsync(_slide.Id, ms, upload.File.Name, nextOrder);
+                await ImageService.UploadAsync(_slide.Id, ms, upload.File.Name, nextOrder, upload.Calibration);
                 Snackbar.Add("Imagen subida correctamente.", Severity.Success);
                 await Load();
             }
