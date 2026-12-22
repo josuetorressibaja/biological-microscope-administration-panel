@@ -123,6 +123,11 @@ sintéticas dibujadas a escala, señaladas como tales, mientras no haya fotos co
 - **Recorrido guiado.** Una secuencia de anotaciones que el estudiante sigue paso a paso.
 - **Modo práctica.** "Señale el heterocisto": se acierta si el clic cae dentro de la anotación.
 
+*Implementado así en la Fase 4:* cada anotación es un círculo relativo al tamaño de la imagen. Varias con
+el mismo nombre son ejemplos de la misma estructura: el recorrido se detiene una vez en ella y la
+práctica acepta cualquiera. Conviene señalar todos los ejemplos visibles, porque lo que no esté marcado
+cuenta como error.
+
 ### Fase 5: Clase en vivo con SignalR (1 semana)
 - El profesor abre una sesión y recibe un código. Los estudiantes entran con ese código y su
   visor sigue al del profesor (lámina, objetivo, posición, anotación resaltada).
