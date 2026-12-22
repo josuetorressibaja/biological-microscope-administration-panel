@@ -34,6 +34,14 @@ internal sealed class ImageRepository(BioMicroscopeApiClient client) : IImageRep
     public async Task<ImageDto> UpdateCalibrationAsync(int id, UpdateImageCalibrationDto dto) =>
         Map(await client.UpdateImageCalibrationAsync(id, new UpdateImageCalibrationRequest(dto.Objective, dto.MicronsPerPixel)));
 
+    public async Task<List<AnnotationDto>> ListAnnotationsAsync(int id) =>
+        (await client.GetAnnotationsAsync(id) ?? [])
+            .Select(a => new AnnotationDto(a.Label, a.Description, a.X, a.Y, a.Radius)).ToList();
+
+    public Task SaveAnnotationsAsync(int id, List<AnnotationDto> annotations) =>
+        client.ReplaceAnnotationsAsync(id, new ReplaceAnnotationsRequest(annotations
+            .Select(a => new AnnotationBody(a.Label, a.Description, a.X, a.Y, a.Radius)).ToList()));
+
     public Task ReprocessAsync(int id) => client.ReprocessImageAsync(id);
 
     public async Task<string> GetMediaTokenAsync()
