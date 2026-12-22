@@ -19,6 +19,9 @@ The UI is in Spanish (it is built for UCR staff); the code and API are in Englis
 
 - CRUD for **groups → boxes → slides**, with search, box filter and server-side pagination.
 - Image upload per slide (max. 6) with drag-and-drop reordering.
+- **Microscopy metadata**: stain per slide; objective (4x, 10x, 40x, 100x) and calibration (µm/px) per image.
+- **Draft / published slides**, and an anonymous, cached **public API** that exposes only the
+  published ones, for the virtual microscope.
 - **Authentication and roles**: JWT bearer tokens issued by ASP.NET Core Identity. *Admins* can
   edit; *viewers* can only browse. A "sign in as guest" button gives read-only access for demos.
 - REST API documented with Swagger / OpenAPI (with an *Authorize* button for the token).
@@ -63,9 +66,11 @@ Highlights:
   instead of scattering validation across controllers.
 - **Repository interfaces live in the domain**, with both EF Core and in-memory implementations
   (the in-memory ones are used for fast tests).
-- **Authorization is enforced by the API**: every `/api` route requires a signed-in user, and
+- **Authorization is enforced by the API**: every `/api` route outside `/api/public` requires a signed-in user, and
   every write requires the `Admin` role (`401` / `403` otherwise). The SPA only hides the buttons a
   viewer can't use. Login is rate limited (10/min per IP) and accounts lock after 5 failed attempts.
+- **The public API uses Output Caching** (`/api/public/collection`, `/api/public/slides/{id}`).
+  Any catalog write evicts the cache by tag, so publishing or editing a slide shows up right away.
 - The API is served under **`/api`**, so the SPA owns every other route and deep links / page
   reloads work when both are hosted from the same origin.
 
@@ -108,7 +113,7 @@ dotnet test
 - **Unit tests** (`*.Tests.Unit`): domain rules, services, handlers, repositories on in-memory SQLite.
 - **Integration tests** (`Backend.Api.Tests.Integration`): boot the whole API with
   `WebApplicationFactory` against a throwaway PostgreSQL 17 container (Testcontainers), and test it
-  over HTTP: authentication, the role matrix, catalog CRUD, cascades and image upload/serving/deletion.
+  over HTTP: authentication, the role matrix, catalog CRUD, cascades, the public API and its cache, and image upload/serving/deletion.
   They need Docker running.
 
 ### Desktop (Windows)
