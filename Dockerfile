@@ -6,7 +6,8 @@ FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
 WORKDIR /src
 COPY . .
 RUN dotnet publish Frontend/UCR.EB.BioMicroscopeAdmin.Frontend.csproj -c Release -o /out/frontend \
- && dotnet publish Backend.Api/UCR.EB.BioMicroscopeAdmin.Backend.Api.csproj -c Release -o /out/backend
+ && dotnet publish Backend.Api/UCR.EB.BioMicroscopeAdmin.Backend.Api.csproj -c Release -o /out/backend \
+    --use-current-runtime --self-contained false
 
 # El frontend publicado apunta por defecto a localhost; con ApiBaseUrl vacío
 # usa el mismo origen que lo sirve. Se borran las versiones precomprimidas
