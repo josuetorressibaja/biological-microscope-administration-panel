@@ -18,13 +18,16 @@ public sealed class Revolver
     /// <summary>Images without an objective, or whose objective was already taken.</summary>
     public List<ViewerImage> Others { get; } = [];
 
+    /// <summary>Every image, from the lowest objective up, as one would look at a slide.</summary>
+    public IEnumerable<ViewerImage> All => _byObjective.OrderBy(p => p.Key).Select(p => p.Value).Concat(Others);
+
     public ViewerImage? At(int objective) => _byObjective.GetValueOrDefault(objective);
 
     /// <summary>The image a link points to; by default the lowest objective, where one starts looking.</summary>
     public ViewerImage? Find(ViewLink link) =>
         (link.Objective is { } objective ? At(objective) : null)
-        ?? _byObjective.Values.Concat(Others).FirstOrDefault(i => i.Id == link.ImageId)
-        ?? _byObjective.OrderBy(p => p.Key).Select(p => p.Value).Concat(Others).FirstOrDefault();
+        ?? All.FirstOrDefault(i => i.Id == link.ImageId)
+        ?? All.FirstOrDefault();
 
     /// <summary>Link to an image. Prefers the objective, which survives replacing the image with a better one.</summary>
     public ViewLink LinkTo(ViewerImage image, Point center, double zoom) => new(
