@@ -1,0 +1,250 @@
+{
+ "1TB01_100x.jpg": [
+  {
+   "label": "Vaina gelatinosa",
+   "description": "Capas concéntricas de mucílago que envuelven a cada grupo de células y lo protegen de la desecación.",
+   "x": 0.5,
+   "y": 0.5,
+   "radius": 0.166
+  },
+  {
+   "label": "Vaina gelatinosa",
+   "description": null,
+   "x": 0.9448,
+   "y": 0.518,
+   "radius": 0.1486
+  },
+  {
+   "label": "Célula",
+   "description": "Células esféricas que tras dividirse quedan juntas dentro de la vaina, en grupos de 2, 4 u 8.",
+   "x": 0.4479,
+   "y": 0.498,
+   "radius": 0.0375
+  },
+  {
+   "label": "Célula",
+   "description": null,
+   "x": 0.5015,
+   "y": 0.4306,
+   "radius": 0.0375
+  },
+  {
+   "label": "Célula",
+   "description": null,
+   "x": 0.5521,
+   "y": 0.502,
+   "radius": 0.0375
+  },
+  {
+   "label": "Célula",
+   "description": null,
+   "x": 0.4985,
+   "y": 0.5694,
+   "radius": 0.0375
+  },
+  {
+   "label": "Célula",
+   "description": null,
+   "x": 0.9173,
+   "y": 0.5462,
+   "radius": 0.0375
+  },
+  {
+   "label": "Célula",
+   "description": null,
+   "x": 0.9724,
+   "y": 0.4898,
+   "radius": 0.0375
+  }
+ ],
+ "1TB02_100x.jpg": [
+  {
+   "label": "Heterocisto",
+   "description": "Célula de pared gruesa y contenido claro, especializada en fijar nitrógeno atmosférico.",
+   "x": 0.5,
+   "y": 0.5,
+   "radius": 0.025
+  },
+  {
+   "label": "Heterocisto",
+   "description": null,
+   "x": 0.448,
+   "y": 0.5185,
+   "radius": 0.025
+  },
+  {
+   "label": "Heterocisto",
+   "description": null,
+   "x": 0.524,
+   "y": 0.7988,
+   "radius": 0.025
+  },
+  {
+   "label": "Heterocisto",
+   "description": null,
+   "x": 0.2194,
+   "y": 0.8602,
+   "radius": 0.025
+  }
+ ],
+ "3PR01_40x.jpg": [
+  {
+   "label": "Pared transversal",
+   "description": "Tabique que separa una célula de la siguiente a lo largo del filamento.",
+   "x": 0.648,
+   "y": 0.6022,
+   "radius": 0.0639
+  },
+  {
+   "label": "Pared transversal",
+   "description": null,
+   "x": 0.3224,
+   "y": 0.3775,
+   "radius": 0.0639
+  },
+  {
+   "label": "Pared transversal",
+   "description": null,
+   "x": 0.9718,
+   "y": 0.8315,
+   "radius": 0.0639
+  },
+  {
+   "label": "Núcleo",
+   "description": "Queda suspendido en el centro de la célula, entre los cloroplastos en espiral.",
+   "x": 0.4704,
+   "y": 0.4794,
+   "radius": 0.0222
+  },
+  {
+   "label": "Núcleo",
+   "description": null,
+   "x": 0.796,
+   "y": 0.7044,
+   "radius": 0.0222
+  },
+  {
+   "label": "Núcleo",
+   "description": null,
+   "x": 0.1425,
+   "y": 0.2609,
+   "radius": 0.0222
+  },
+  {
+   "label": "Núcleo",
+   "description": null,
+   "x": 0.911,
+   "y": 0.0853,
+   "radius": 0.0222
+  }
+ ],
+ "3PR02_10x.jpg": [
+  {
+   "label": "Colonia hija",
+   "description": "Colonias jóvenes que crecen dentro de la madre y se liberan cuando esta se rompe.",
+   "x": 0.4643,
+   "y": 0.513,
+   "radius": 0.0236
+  },
+  {
+   "label": "Colonia hija",
+   "description": null,
+   "x": 0.532,
+   "y": 0.5749,
+   "radius": 0.0266
+  },
+  {
+   "label": "Colonia hija",
+   "description": null,
+   "x": 0.5286,
+   "y": 0.3655,
+   "radius": 0.0289
+  },
+  {
+   "label": "Colonia hija",
+   "description": null,
+   "x": 0.4648,
+   "y": 0.3666,
+   "radius": 0.0304
+  },
+  {
+   "label": "Colonia hija",
+   "description": null,
+   "x": 0.0773,
+   "y": 0.7662,
+   "radius": 0.0315
+  },
+  {
+   "label": "Colonia hija",
+   "description": null,
+   "x": 0.0793,
+   "y": 0.8253,
+   "radius": 0.0276
+  },
+  {
+   "label": "Colonia hija",
+   "description": null,
+   "x": 0.016,
+   "y": 0.6461,
+   "radius": 0.0266
+  },
+  {
+   "label": "Colonia hija",
+   "description": null,
+   "x": 0.0147,
+   "y": 0.7132,
+   "radius": 0.0218
+  },
+  {
+   "label": "Colonia hija",
+   "description": null,
+   "x": 0.9713,
+   "y": 0.1537,
+   "radius": 0.0309
+  },
+  {
+   "label": "Colonia hija",
+   "description": null,
+   "x": 0.9513,
+   "y": 0.0253,
+   "radius": 0.0262
+  },
+  {
+   "label": "Colonia hija",
+   "description": null,
+   "x": 0.9662,
+   "y": 0.0288,
+   "radius": 0.0296
+  }
+ ],
+ "4PR01_40x.jpg": [
+  {
+   "label": "Macronúcleo",
+   "description": "El núcleo grande, que controla las funciones cotidianas de la célula.",
+   "x": 0.5059,
+   "y": 0.5193,
+   "radius": 0.0528
+  },
+  {
+   "label": "Micronúcleo",
+   "description": "Mucho más pequeño y pegado al macronúcleo; interviene en la reproducción sexual.",
+   "x": 0.5519,
+   "y": 0.4972,
+   "radius": 0.0139
+  },
+  {
+   "label": "Vacuola contráctil",
+   "description": "Expulsa el exceso de agua. Hay una hacia cada extremo, con canales en forma de estrella.",
+   "x": 0.342,
+   "y": 0.4109,
+   "radius": 0.0417
+  },
+  {
+   "label": "Vacuola contráctil",
+   "description": null,
+   "x": 0.658,
+   "y": 0.5891,
+   "radius": 0.0417
+  }
+ ]
+}

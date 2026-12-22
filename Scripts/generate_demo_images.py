@@ -2,10 +2,12 @@
 
 Each specimen is a scene described in micrometers around the point (0, 0). Every objective renders
 the same scene at its own scale, so the images are concentric like those of a real microscope.
-They are illustrations, not photographs.
+They are illustrations, not photographs. It also writes where the structures named in LESSONS ended up
+(annotations.json), to be shown as sample annotations.
 
 Usage: python3 Scripts/generate_demo_images.py   (needs Pillow and numpy)
 """
+import json
 import math
 import random
 from pathlib import Path
@@ -26,6 +28,12 @@ class Field:
         self.background = background
         self.image = Image.new("RGB", SIZE, background)
         self.half = (SIZE[0] / 2 / self.scale, SIZE[1] / 2 / self.scale)
+        self.marks = []
+
+    def mark(self, label, x, y, r):
+        """Remembers where a structure is, if its center is in the image."""
+        if abs(x) < self.half[0] and abs(y) < self.half[1]:
+            self.marks.append((label, x, y, r))
 
     def _px(self, x, y):
         return SIZE[0] / 2 + x * self.scale, SIZE[1] / 2 + y * self.scale
@@ -128,6 +136,7 @@ def gloeocapsa(f, rnd):
         cells = rnd.choice([1, 2, 2, 4, 4, 8]) if i else 4
         ring = {1: 0, 2: 5, 4: 7.5, 8: 12}[cells]
         turn = rnd.uniform(0, math.tau)
+        f.mark("Vaina gelatinosa", cx, cy, ring + 16.4)
         for k in range(4, 0, -1):  # concentric sheaths
             r = ring + 6 + 2.6 * k
             f.ellipse(cx, cy, r, r * 0.95, (196, 178, 120), 0.20, soft=0.5, wobble=0.05, seed=i)
@@ -135,6 +144,7 @@ def gloeocapsa(f, rnd):
         for c in range(cells):
             a = turn + math.tau * c / cells
             x, y = cx + ring * math.cos(a), cy + ring * math.sin(a)
+            f.mark("Célula", x, y, 5.4)
             f.ellipse(x, y, 5.4, 5.2, (206, 200, 150), 0.7, soft=0.3)
             f.ellipse(x, y, 3.9, 3.7, (62, 118, 104), 0.92, soft=0.25, wobble=0.04, seed=c)
             f.ellipse(x - 0.7, y - 0.8, 2.0, 1.8, (102, 156, 132), 0.6, soft=0.6)
@@ -151,6 +161,7 @@ def nostoc(f, rnd):
         f.ribbon(path[::3], 13, (205, 206, 160), 0.35, soft=1.5)
         for n, (x, y) in enumerate(path):
             if n % 13 == 6 or (i == 0 and n == len(path) // 2):  # heterocyst
+                f.mark("Heterocisto", x, y, 3.6)
                 f.ellipse(x, y, 3.1, 2.9, (188, 170, 92), 0.95, soft=0.2)
                 f.ellipse(x, y, 2.3, 2.1, (226, 214, 150), 0.95, soft=0.3)
             else:
@@ -204,8 +215,10 @@ def spirogyra(f, rnd):
             (ax, ay), (bx, by) = path[k], path[k + 1]
             d = math.hypot(bx - ax, by - ay)
             nx, ny = -(by - ay) / d * width / 2, (bx - ax) / d * width / 2
+            f.mark("Pared transversal", ax, ay, 23)
             f.ribbon([(ax + nx, ay + ny), (ax, ay), (ax - nx, ay - ny)], 2.2, (108, 132, 88), 0.9, soft=0.3)
             if k + 5 < len(path):
+                f.mark("Núcleo", *path[k + 5], 8)
                 f.ellipse(*path[k + 5], 6, 5, (176, 190, 146), 0.9, soft=0.6)
                 f.ellipse(*path[k + 5], 2.2, 2.2, (120, 130, 96), 0.9, soft=0.3)
 
@@ -219,6 +232,7 @@ def volvox(f, rnd):
         for _ in range(rnd.randint(4, 9)):  # daughter colonies
             a, d = rnd.uniform(0, math.tau), r * math.sqrt(rnd.uniform(0, 0.42))
             x, y, q = cx + d * math.cos(a), cy + d * math.sin(a), rnd.uniform(26, 46)
+            f.mark("Colonia hija", x, y, q)
             f.ellipse(x, y, q, q, (84, 146, 62), 0.8, soft=2)
             for _ in range(90):
                 b, e = rnd.uniform(0, math.tau), q * math.sqrt(rnd.random())
@@ -264,9 +278,12 @@ def paramecium(f, rnd):
             u, v = rnd.uniform(-65, 75), rnd.uniform(-13, 13)
             q = rnd.uniform(3.5, 6.5)
             f.ellipse(*at(u, v), q, q, (150, 116, 70), 0.75, soft=0.5)
+        f.mark("Macronúcleo", *at(4, 4), 19)
         f.ellipse(*at(4, 4), 19, 10, (142, 130, 104), 0.75, soft=1.2, angle=a, wobble=0.06, seed=i)  # macronucleus
+        f.mark("Micronúcleo", *at(17, -8), 5)
         f.ellipse(*at(17, -8), 3.4, 2.6, (104, 92, 76), 0.85, soft=0.4)
         for u in (-62, 62):  # contractile vacuoles
+            f.mark("Vacuola contráctil", *at(u, 0), 15)
             for k in range(7):
                 b = math.tau * k / 7
                 f.ribbon([at(u + 6 * math.cos(b), 6 * math.sin(b)), at(u + 14 * math.cos(b), 13 * math.sin(b))], 1.5, (236, 232, 212), 0.85, soft=0.3)
@@ -283,6 +300,41 @@ SPECIMENS = {
     "4PR01": (paramecium, (4, 10, 40), (233, 235, 229)),
 }
 
+# What is annotated, on which images, in the order of the guided tour.
+LESSONS = {
+    "1TB01_100x": {
+        "Vaina gelatinosa": "Capas concéntricas de mucílago que envuelven a cada grupo de células y lo protegen de la desecación.",
+        "Célula": "Células esféricas que tras dividirse quedan juntas dentro de la vaina, en grupos de 2, 4 u 8.",
+    },
+    "1TB02_100x": {
+        "Heterocisto": "Célula de pared gruesa y contenido claro, especializada en fijar nitrógeno atmosférico.",
+    },
+    "3PR01_40x": {
+        "Pared transversal": "Tabique que separa una célula de la siguiente a lo largo del filamento.",
+        "Núcleo": "Queda suspendido en el centro de la célula, entre los cloroplastos en espiral.",
+    },
+    "3PR02_10x": {
+        "Colonia hija": "Colonias jóvenes que crecen dentro de la madre y se liberan cuando esta se rompe.",
+    },
+    "4PR01_40x": {
+        "Macronúcleo": "El núcleo grande, que controla las funciones cotidianas de la célula.",
+        "Micronúcleo": "Mucho más pequeño y pegado al macronúcleo; interviene en la reproducción sexual.",
+        "Vacuola contráctil": "Expulsa el exceso de agua. Hay una hacia cada extremo, con canales en forma de estrella.",
+    },
+}
+
+
+def annotations(field, lesson):
+    """The marks of a lesson as fractions of the image, each structure starting with its most central example."""
+    width, height = 2 * field.half[0], 2 * field.half[1]
+    result = []
+    for label, description in lesson.items():
+        found = sorted((m for m in field.marks if m[0] == label), key=lambda m: math.hypot(m[1], m[2]))
+        for n, (_, x, y, r) in enumerate(found):
+            result.append({"label": label, "description": description if n == 0 else None,
+                           "x": round(0.5 + x / width, 4), "y": round(0.5 + y / height, 4), "radius": round(r / width, 4)})
+    return result
+
 
 def render(job):
     code, objective = job
@@ -291,7 +343,7 @@ def render(job):
     draw(field, random.Random(code))  # same seed: every objective sees the same scene
     path = OUTPUT / f"{code}_{objective}x.jpg"
     field.finish(objective).save(path, quality=82, optimize=True)
-    return f"{path.name}: {path.stat().st_size // 1024} KB"
+    return path.name, annotations(field, LESSONS.get(path.stem, {}))
 
 
 if __name__ == "__main__":
@@ -300,5 +352,7 @@ if __name__ == "__main__":
     OUTPUT.mkdir(parents=True, exist_ok=True)
     jobs = [(code, objective) for code, (_, objectives, _) in SPECIMENS.items() for objective in objectives]
     with Pool(4) as pool:
-        for line in pool.imap_unordered(render, jobs):
-            print(line)
+        lessons = {name: marks for name, marks in pool.imap(render, jobs) if marks}
+    (OUTPUT / "annotations.json").write_text(json.dumps(lessons, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    for name, marks in lessons.items():
+        print(name, len(marks), "annotations")
