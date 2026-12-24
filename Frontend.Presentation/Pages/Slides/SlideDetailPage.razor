@@ -30,10 +30,13 @@ else
         <MudCardContent>
             <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
                 <MudText Typo="Typo.h5">@_slide.Code - @_slide.Name</MudText>
-                <MudButton Variant="Variant.Outlined" Color="Color.Primary"
-                           StartIcon="@Icons.Material.Filled.Edit" OnClick="EditSlide">
-                    Editar
-                </MudButton>
+                @if (_canEdit)
+                {
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.Edit" OnClick="EditSlide">
+                        Editar
+                    </MudButton>
+                }
             </MudStack>
             <MudStack Row="true" Spacing="2" Class="mt-2">
                 @if (_group is not null)
@@ -59,13 +62,16 @@ else
 
     <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-3">
         <MudText Typo="Typo.h6">Imágenes</MudText>
-        <MudTooltip Text="@(_images.Count >= MaxImages ? $"Máximo {MaxImages} imágenes por lámina" : null)">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                       StartIcon="@Icons.Material.Filled.AddPhotoAlternate" OnClick="UploadImage"
-                       Disabled="@(_images.Count >= MaxImages)">
-                Subir Imagen
-            </MudButton>
-        </MudTooltip>
+        @if (_canEdit)
+        {
+            <MudTooltip Text="@(_images.Count >= MaxImages ? $"Máximo {MaxImages} imágenes por lámina" : null)">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.AddPhotoAlternate" OnClick="UploadImage"
+                           Disabled="@(_images.Count >= MaxImages)">
+                    Subir Imagen
+                </MudButton>
+            </MudTooltip>
+        }
     </MudStack>
 
     @if (_images.Count == 0)
@@ -74,27 +80,34 @@ else
     }
     else
     {
-        <MudText Typo="Typo.body2" Class="mb-2 mud-text-secondary">
-            Arrastre las imágenes para cambiar su orden.
-        </MudText>
+        @if (_canEdit)
+        {
+            <MudText Typo="Typo.body2" Class="mb-2 mud-text-secondary">
+                Arrastre las imágenes para cambiar su orden.
+            </MudText>
+        }
         <MudDropContainer T="ImageDto" @ref="_dropContainer" Items="_images"
                           ItemsSelector="@((item, zone) => true)"
+                          ItemIsDisabled="@((ImageDto _) => !_canEdit)"
                           ItemDropped="OnImageDropped">
             <ChildContent>
-                <MudDropZone T="ImageDto" Identifier="images" AllowReorder="true"
+                <MudDropZone T="ImageDto" Identifier="images" AllowReorder="@_canEdit"
                              Class="d-flex flex-wrap gap-4" />
             </ChildContent>
             <ItemRenderer>
-                <MudCard Style="width: 250px; cursor: grab;">
+                <MudCard Style="@($"width: 250px; cursor: {(_canEdit ? "grab" : "default")};")">
                     <MudCardMedia Image="@ResolveImageUrl(context.FileUrl)" Height="200" />
                     <MudCardContent>
                         <MudText Typo="Typo.body2">@context.FileName</MudText>
                         <MudChip T="string" Size="Size.Small" Color="Color.Primary">Orden: @context.Order</MudChip>
                     </MudCardContent>
-                    <MudCardActions>
-                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error"
-                                       OnClick="@(() => DeleteImage(context))" />
-                    </MudCardActions>
+                    @if (_canEdit)
+                    {
+                        <MudCardActions>
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error"
+                                           OnClick="@(() => DeleteImage(context))" />
+                        </MudCardActions>
+                    }
                 </MudCard>
             </ItemRenderer>
         </MudDropContainer>
@@ -102,6 +115,12 @@ else
 }
 
 @code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+    private bool _canEdit;
+
+    // La API es la que realmente restringe; esto solo oculta acciones que un lector no puede hacer.
+    protected override async Task OnParametersSetAsync() =>
+        _canEdit = (await AuthState).User.IsInRole("Admin");
     [Parameter] public int Id { get; set; }
 
     private const int MaxImages = 6;

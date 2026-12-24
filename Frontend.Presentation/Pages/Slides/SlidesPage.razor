@@ -22,10 +22,13 @@
                 <MudSelectItem T="int?" Value="b.Id">@b.Number - @b.Name</MudSelectItem>
             }
         </MudSelect>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                   StartIcon="@Icons.Material.Filled.Add" OnClick="OpenCreate">
-            Nueva Lámina
-        </MudButton>
+        @if (_canEdit)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Add" OnClick="OpenCreate">
+                Nueva Lámina
+            </MudButton>
+        }
     </ToolBarContent>
     <HeaderContent>
         <MudTh>Código</MudTh>
@@ -40,8 +43,11 @@
         <MudTd Style="text-align:right">
             <MudIconButton Icon="@Icons.Material.Filled.Visibility" Color="Color.Info" Size="Size.Small"
                            OnClick="@(() => ViewDetail(context))" />
-            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
-                           OnClick="@(() => Delete(context))" />
+            @if (_canEdit)
+            {
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
+                               OnClick="@(() => Delete(context))" />
+            }
         </MudTd>
     </RowTemplate>
     <NoRecordsContent>
@@ -54,6 +60,12 @@
 </MudTable>
 
 @code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+    private bool _canEdit;
+
+    // La API es la que realmente restringe; esto solo oculta acciones que un lector no puede hacer.
+    protected override async Task OnParametersSetAsync() =>
+        _canEdit = (await AuthState).User.IsInRole("Admin");
     private MudTable<SlideDto> _table = null!;
     private List<BoxDto> _boxes = [];
     private int? _filterBoxId;

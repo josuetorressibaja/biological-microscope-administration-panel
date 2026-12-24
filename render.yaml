@@ -16,3 +16,17 @@ services:
         value: "true"
       - key: ConnectionStrings__DefaultConnection
         sync: false
+      # Firma de los tokens: Render genera un valor aleatorio estable.
+      - key: Jwt__Key
+        generateValue: true
+      # Cuenta de administrador: se definen al crear el servicio.
+      - key: Auth__Admin__Email
+        sync: false
+      - key: Auth__Admin__Password
+        sync: false
+      # Cuenta de solo lectura para el botón "Entrar como visitante". Nadie
+      # necesita su contraseña, así que Render la genera.
+      - key: Auth__DemoViewer__Email
+        value: visitante@biomicroscopio.demo
+      - key: Auth__DemoViewer__Password
+        generateValue: true

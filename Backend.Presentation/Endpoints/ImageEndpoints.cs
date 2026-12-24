@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Handlers.Images;
+using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Security;
 
 namespace UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Endpoints;
 
@@ -10,10 +11,13 @@ public static class ImageEndpoints
     public static IEndpointRouteBuilder MapImageEndpoints(this IEndpointRouteBuilder builder)
     {
         builder.MapPost("/slides/{id}/images", UploadImageHandler.HandleAsync)
-            .DisableAntiforgery();
+            .DisableAntiforgery()
+            .RequireAuthorization(AuthPolicies.CanEdit);
         builder.MapGet("/slides/{id}/images", ListImagesBySlideHandler.HandleAsync);
-        builder.MapPut("/images/{id}", UpdateImageOrderHandler.HandleAsync);
-        builder.MapDelete("/images/{id}", DeleteImageHandler.HandleAsync);
+        builder.MapPut("/images/{id}", UpdateImageOrderHandler.HandleAsync)
+            .RequireAuthorization(AuthPolicies.CanEdit);
+        builder.MapDelete("/images/{id}", DeleteImageHandler.HandleAsync)
+            .RequireAuthorization(AuthPolicies.CanEdit);
         return builder;
     }
 }

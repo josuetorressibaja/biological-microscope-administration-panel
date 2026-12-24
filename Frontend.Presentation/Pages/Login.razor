@@ -1,0 +1,109 @@
+@page "/login"
+@layout AuthLayout
+@attribute [AllowAnonymous]
+@inject IAuthService AuthService
+@inject NavigationManager Nav
+
+<PageTitle>Iniciar sesión - BioMicroscopio Admin</PageTitle>
+
+<MudPaper Elevation="3" Class="pa-8" Style="width: 100%; max-width: 420px;">
+    <div class="d-flex justify-center mb-4">
+        <img src="images/ucr-logo.png" alt="Universidad de Costa Rica" style="max-width: 180px; width: 100%;" />
+    </div>
+    <MudText Typo="Typo.h5" Align="Align.Center">Panel del Microscopio Virtual</MudText>
+    <MudText Typo="Typo.body2" Align="Align.Center" Class="mb-6 mud-text-secondary">Inicie sesión para continuar</MudText>
+
+    <EditForm Model="_model" OnValidSubmit="SubmitAsync">
+        <DataAnnotationsValidator />
+        <MudTextField @bind-Value="_model.Email" For="@(() => _model.Email)" Label="Correo electrónico"
+                      InputType="InputType.Email" Variant="Variant.Outlined" Class="mb-3" autocomplete="username" />
+        <MudTextField @bind-Value="_model.Password" For="@(() => _model.Password)" Label="Contraseña"
+                      InputType="InputType.Password" Variant="Variant.Outlined" Class="mb-3" autocomplete="current-password" />
+
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">@_error</MudAlert>
+        }
+
+        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
+                   FullWidth="true" Disabled="_busy">
+            @if (_busy)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            Ingresar
+        </MudButton>
+    </EditForm>
+
+    @if (_demoEnabled)
+    {
+        <MudDivider Class="my-5" />
+        <MudButton Variant="Variant.Outlined" Color="Color.Secondary" FullWidth="true" Disabled="_busy"
+                   StartIcon="@Icons.Material.Filled.Visibility" OnClick="DemoLoginAsync">
+            Entrar como visitante
+        </MudButton>
+        <MudText Typo="Typo.caption" Align="Align.Center" Class="d-block mt-2 mud-text-secondary">
+            Acceso de solo lectura para conocer el sistema
+        </MudText>
+    }
+</MudPaper>
+
+@code {
+    [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
+
+    private readonly LoginModel _model = new();
+    private bool _busy;
+    private bool _demoEnabled;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { _demoEnabled = await AuthService.IsDemoLoginEnabledAsync(); }
+        catch (HttpRequestException) { _demoEnabled = false; }
+    }
+
+    private Task SubmitAsync() => RunAsync(() => AuthService.LoginAsync(_model.Email, _model.Password),
+        "Correo o contraseña incorrectos.");
+
+    private Task DemoLoginAsync() => RunAsync(AuthService.DemoLoginAsync,
+        "El acceso de visitante no está disponible.");
+
+    private async Task RunAsync(Func<Task<bool>> login, string failureMessage)
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            if (await login()) Nav.NavigateTo(SafeReturnUrl(), replace: true);
+            else _error = failureMessage;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+        {
+            _error = "Demasiados intentos de inicio de sesión. Espere un minuto e intente de nuevo.";
+        }
+        catch (HttpRequestException)
+        {
+            _error = "No se pudo contactar al servidor. Intente de nuevo en unos segundos.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    // Solo rutas locales: evita que ?returnUrl= redirija a otro sitio.
+    private string SafeReturnUrl() =>
+        !string.IsNullOrEmpty(ReturnUrl) && !ReturnUrl.Contains("://") && !ReturnUrl.StartsWith("//")
+            ? ReturnUrl.TrimStart('/')
+            : "";
+
+    private sealed class LoginModel
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Ingrese su correo.")]
+        [System.ComponentModel.DataAnnotations.EmailAddress(ErrorMessage = "Correo no válido.")]
+        public string Email { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Ingrese su contraseña.")]
+        public string Password { get; set; } = "";
+    }
+}

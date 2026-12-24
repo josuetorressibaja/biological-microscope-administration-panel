@@ -1,8 +1,22 @@
 <Router AppAssembly="@typeof(App).Assembly"
         AdditionalAssemblies="@(new[] { typeof(UCR.EB.BioMicroscopeAdmin.Frontend.Presentation.Layout.MainLayout).Assembly })">
     <Found Context="routeData">
-        <RouteView RouteData="@routeData"
-                   DefaultLayout="@typeof(UCR.EB.BioMicroscopeAdmin.Frontend.Presentation.Layout.MainLayout)" />
+        <AuthorizeRouteView RouteData="@routeData"
+                            DefaultLayout="@typeof(UCR.EB.BioMicroscopeAdmin.Frontend.Presentation.Layout.MainLayout)">
+            <NotAuthorized>
+                @if (context.User.Identity?.IsAuthenticated == true)
+                {
+                    <MudAlert Severity="Severity.Warning">No tiene permisos para ver esta página.</MudAlert>
+                }
+                else
+                {
+                    <RedirectToLogin />
+                }
+            </NotAuthorized>
+            <Authorizing>
+                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+            </Authorizing>
+        </AuthorizeRouteView>
         <FocusOnNavigate RouteData="@routeData" Selector="h1" />
     </Found>
     <NotFound>

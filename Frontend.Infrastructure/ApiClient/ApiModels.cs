@@ -15,3 +15,8 @@ internal record UpdateBoxRequest(int Number, string Name);
 internal record CreateSlideRequest(string Code, string Name, int BoxId, string? Description, string? Observations);
 internal record UpdateSlideRequest(string? Description, string? Observations);
 internal record UpdateImageOrderRequest(int Order);
+
+// Authentication.
+internal record LoginRequest(string Email, string Password);
+internal record LoginResponse(string AccessToken, DateTime ExpiresAtUtc, string Email, List<string> Roles);
+internal record AuthOptionsResponse(bool DemoLoginEnabled);

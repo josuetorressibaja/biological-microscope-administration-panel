@@ -22,10 +22,13 @@
         <MudTd DataLabel="Id">@context.Id</MudTd>
         <MudTd DataLabel="Nombre">@context.Name</MudTd>
         <MudTd Style="text-align:right">
-            <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Primary" Size="Size.Small"
-                           OnClick="@(() => OpenEdit(context))" />
-            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
-                           OnClick="@(() => Delete(context))" />
+            @if (_canEdit)
+            {
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Primary" Size="Size.Small"
+                               OnClick="@(() => OpenEdit(context))" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
+                               OnClick="@(() => Delete(context))" />
+            }
         </MudTd>
     </RowTemplate>
     <NoRecordsContent>
@@ -34,6 +37,12 @@
 </MudTable>
 
 @code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+    private bool _canEdit;
+
+    // La API es la que realmente restringe; esto solo oculta acciones que un lector no puede hacer.
+    protected override async Task OnParametersSetAsync() =>
+        _canEdit = (await AuthState).User.IsInRole("Admin");
     private List<GroupDto> _groups = [];
     private bool _loading = true;
 

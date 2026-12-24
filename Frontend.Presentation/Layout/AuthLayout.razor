@@ -1,0 +1,13 @@
+@inherits LayoutComponentBase
+@using UCR.EB.BioMicroscopeAdmin.Frontend.Presentation.Theme
+
+@* Layout sin menú lateral para la pantalla de inicio de sesión. *@
+<MudThemeProvider Theme="@UcrTheme.Theme" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+<MudLayout>
+    <MudMainContent Class="d-flex align-center justify-center" Style="min-height: 100vh;">
+        @Body
+    </MudMainContent>
+</MudLayout>

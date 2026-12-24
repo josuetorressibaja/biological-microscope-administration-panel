@@ -100,6 +100,11 @@ function startBackend() {
       ASPNETCORE_URLS: BACKEND_URL,
       ASPNETCORE_ENVIRONMENT: 'Production',
       DisableHttpsRedirect: 'true',
+      // App de escritorio de un solo equipo: crea una cuenta de administrador
+      // local la primera vez (ver README). Se puede sobrescribir con variables
+      // de entorno del sistema.
+      Auth__Admin__Email: process.env.Auth__Admin__Email || 'admin@biomicroscopio.local',
+      Auth__Admin__Password: process.env.Auth__Admin__Password || 'Admin1234',
     },
   });
   backendProcess.stdout.on('data', (chunk) => console.log(`[backend] ${chunk}`));

@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
 using UCR.EB.BioMicroscopeAdmin.Backend.DependencyInjection;
+using UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Identity;
 using UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Persistence;
 
 // wwwroot está en .gitignore (se genera en el publish), pero UseStaticFiles
@@ -11,7 +13,21 @@ Directory.CreateDirectory(Path.Combine(Directory.GetCurrentDirectory(), "wwwroot
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    // Botón "Authorize" en Swagger: se pega el accessToken de POST /api/auth/login.
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "Token obtenido en POST /api/auth/login",
+    });
+    options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecuritySchemeReference("Bearer", document)] = [],
+    });
+});
 builder.Services.AddCleanArchitectureServices(builder.Configuration);
 
 if (builder.Environment.IsDevelopment())
@@ -24,9 +40,9 @@ var app = builder.Build();
 
 app.UseGlobalExceptionHandler();
 
-// Swagger queda disponible en todos los entornos: la API es de uso local (sin
-// autenticación) tanto en desarrollo como en el empaquetado de escritorio, y la
-// pestaña "Documentación API" del frontend enlaza directamente a /swagger.
+// Swagger queda disponible en todos los entornos: documenta la API (los
+// endpoints siguen exigiendo token) y la pestaña "Documentación API" del
+// frontend enlaza directamente a /swagger.
 app.UseSwagger();
 app.UseSwaggerUI();
 
@@ -49,6 +65,10 @@ if (!app.Environment.IsDevelopment() && !builder.Configuration.GetValue<bool>("D
 app.UseBlazorFrameworkFiles();
 app.UseStaticFiles();
 
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
+
 app.MapEndpoints();
 
 app.MapGet("/health", async (AppDbContext db) =>
@@ -62,6 +82,17 @@ app.MapFallback("/api/{**path}", () => Results.NotFound());
 app.MapFallbackToFile("index.html");
 
 await MigrateDatabaseWithRetryAsync(app);
+
+// Roles y cuentas configuradas en Auth:Admin y Auth:DemoViewer.
+using (var scope = app.Services.CreateScope())
+{
+    await IdentitySeeder.SeedAsync(scope.ServiceProvider, app.Configuration, app.Logger);
+}
+
+if (app.Services.GetRequiredService<JwtSettings>().KeyWasGenerated)
+{
+    app.Logger.LogWarning("Jwt:Key is not set; using a random key. Sessions will end whenever the app restarts.");
+}
 
 // Para la demo pública: carga una colección de ejemplo si la base está vacía.
 if (app.Configuration.GetValue<bool>("SeedDemoData"))

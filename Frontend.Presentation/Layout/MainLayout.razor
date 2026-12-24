@@ -1,4 +1,6 @@
 @inherits LayoutComponentBase
+@inject IAuthService AuthService
+@inject NavigationManager Nav
 @using UCR.EB.BioMicroscopeAdmin.Frontend.Presentation.Theme
 
 <MudThemeProvider Theme="@UcrTheme.Theme" />
@@ -10,7 +12,17 @@
         <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="@ToggleDrawer" />
         <MudText Typo="Typo.h6">Panel de gestión del Microscopio Virtual</MudText>
         <MudSpacer />
-        <MudText Typo="Typo.body2" Class="d-none d-sm-flex">Universidad de Costa Rica</MudText>
+        <AuthorizeView>
+            <Authorized>
+                <MudText Typo="Typo.body2" Class="d-none d-md-flex mr-2">@context.User.Identity?.Name</MudText>
+                <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Class="d-none d-sm-flex">
+                    @(context.User.IsInRole("Admin") ? "Administrador" : "Solo lectura")
+                </MudChip>
+                <MudTooltip Text="Cerrar sesión">
+                    <MudIconButton Icon="@Icons.Material.Filled.Logout" Color="Color.Inherit" OnClick="LogoutAsync" />
+                </MudTooltip>
+            </Authorized>
+        </AuthorizeView>
     </MudAppBar>
     <MudDrawer @bind-Open="_drawerOpen" Elevation="2">
         <MudDrawerHeader Class="d-flex justify-center py-6">
@@ -28,4 +40,10 @@
 @code {
     bool _drawerOpen = true;
     void ToggleDrawer() => _drawerOpen = !_drawerOpen;
+
+    async Task LogoutAsync()
+    {
+        await AuthService.LogoutAsync();
+        Nav.NavigateTo("login", replace: true);
+    }
 }
