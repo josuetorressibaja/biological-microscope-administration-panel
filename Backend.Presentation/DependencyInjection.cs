@@ -2,6 +2,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Endpoints;
 using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Security;
@@ -16,14 +17,19 @@ public static class DependencyInjection
     {
         services.AddAuthorization(AuthPolicies.Configure);
 
-        // Slows down password guessing: at most 10 login attempts per minute per client IP.
+        // Slows down password guessing: by default at most 10 login attempts per minute per
+        // client IP (Auth:LoginAttemptsPerMinute).
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.AddPolicy(AuthEndpoints.LoginRateLimitPolicy, context =>
-                RateLimitPartition.GetFixedWindowLimiter(
+            {
+                var limit = context.RequestServices.GetRequiredService<IConfiguration>()
+                    .GetValue("Auth:LoginAttemptsPerMinute", 10);
+                return RateLimitPartition.GetFixedWindowLimiter(
                     context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+                    _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(1) });
+            });
         });
         return services;
     }

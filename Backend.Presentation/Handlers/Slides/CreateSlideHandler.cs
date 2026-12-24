@@ -14,11 +14,17 @@ public static class CreateSlideHandler
 {
     public static async Task<Results<Created<SlideResponse>, BadRequest<ErrorResponse>>> HandleAsync(
         [FromBody] CreateSlideRequest request,
-        [FromServices] ISlideService service)
+        [FromServices] ISlideService service,
+        [FromServices] IBoxService boxes)
     {
         try
         {
             var entity = SlideMapper.ToEntity(request);
+            // Sin esta validación, la llave foránea falla en la base de datos y responde 500.
+            if (await boxes.FindByIdAsync(request.BoxId) is null)
+                return TypedResults.BadRequest(new ErrorResponse(
+                    [new ValidationError("BoxId", $"Box {request.BoxId} does not exist.")]));
+
             var created = await service.CreateAsync(entity);
             return TypedResults.Created($"/api/slides/{created.Id}", SlideMapper.ToResponse(created));
         }

@@ -24,7 +24,7 @@ public class DeleteImageHandlerTests
         service.Setup(s => s.FindByIdAsync(ExistingId)).ReturnsAsync(ExistingImage());
 
         // Act
-        var result = await DeleteImageHandler.HandleAsync(ExistingId, service.Object);
+        var result = await DeleteImageHandler.HandleAsync(ExistingId, service.Object, new Mock<IFileStorageService>().Object);
 
         // Assert
         Assert.IsType<NoContent>(result.Result);
@@ -38,7 +38,7 @@ public class DeleteImageHandlerTests
         service.Setup(s => s.FindByIdAsync(ExistingId)).ReturnsAsync(ExistingImage());
 
         // Act
-        await DeleteImageHandler.HandleAsync(ExistingId, service.Object);
+        await DeleteImageHandler.HandleAsync(ExistingId, service.Object, new Mock<IFileStorageService>().Object);
 
         // Assert
         service.Verify(s => s.DeleteAsync(ExistingId), Times.Once);
@@ -52,9 +52,39 @@ public class DeleteImageHandlerTests
         service.Setup(s => s.FindByIdAsync(ExistingId)).ReturnsAsync((Image?)null);
 
         // Act
-        var result = await DeleteImageHandler.HandleAsync(ExistingId, service.Object);
+        var result = await DeleteImageHandler.HandleAsync(ExistingId, service.Object, new Mock<IFileStorageService>().Object);
 
         // Assert
         Assert.IsType<NotFound<string>>(result.Result);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ExistingId_DeletesStoredFile()
+    {
+        // Arrange
+        var service = new Mock<IImageService>();
+        service.Setup(s => s.FindByIdAsync(ExistingId)).ReturnsAsync(ExistingImage());
+        var storage = new Mock<IFileStorageService>();
+
+        // Act
+        await DeleteImageHandler.HandleAsync(ExistingId, service.Object, storage.Object);
+
+        // Assert
+        storage.Verify(s => s.DeleteAsync("/img.jpg"), Times.Once);
+    }
+
+    [Fact]
+    public async Task HandleAsync_NonExistingId_DoesNotTouchStorage()
+    {
+        // Arrange
+        var service = new Mock<IImageService>();
+        service.Setup(s => s.FindByIdAsync(ExistingId)).ReturnsAsync((Image?)null);
+        var storage = new Mock<IFileStorageService>();
+
+        // Act
+        await DeleteImageHandler.HandleAsync(ExistingId, service.Object, storage.Object);
+
+        // Assert
+        storage.Verify(s => s.DeleteAsync(It.IsAny<string>()), Times.Never);
     }
 }

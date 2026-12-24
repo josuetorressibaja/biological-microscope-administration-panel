@@ -22,10 +22,19 @@ jobs:
       - name: Build
         run: dotnet build UCR.EB.BioMicroscopeAdmin.sln --no-restore -c Release
 
-      - name: Test
+      - name: Unit tests
         run: >
           dotnet test UCR.EB.BioMicroscopeAdmin.sln --no-build -c Release
-          --logger "trx;LogFilePrefix=results"
+          --filter "FullyQualifiedName!~Tests.Integration"
+          --logger "trx;LogFilePrefix=unit"
+          --collect "XPlat Code Coverage"
+          --results-directory TestResults
+
+      # Levanta la API completa contra PostgreSQL real (Testcontainers usa el Docker del runner).
+      - name: Integration tests
+        run: >
+          dotnet test Backend.Api.Tests.Integration --no-build -c Release
+          --logger "trx;LogFilePrefix=integration"
           --collect "XPlat Code Coverage"
           --results-directory TestResults
 

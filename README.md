@@ -34,7 +34,7 @@ The UI is in Spanish (it is built for UCR staff); the code and API are in Englis
 | Backend | ASP.NET Core 9 Minimal APIs, EF Core 9, Npgsql, ASP.NET Core Identity, JWT |
 | Frontend | Blazor WebAssembly, MudBlazor |
 | Database | PostgreSQL 17 |
-| Tests | xUnit, Moq, EF Core SQLite in-memory (350+ tests) |
+| Tests | xUnit, Moq, EF Core SQLite in-memory, WebApplicationFactory + Testcontainers (400+ tests) |
 | Delivery | Docker, GitHub Actions, Render, Electron |
 
 ## Architecture
@@ -104,6 +104,12 @@ Migrations run automatically on startup.
 ```bash
 dotnet test
 ```
+
+- **Unit tests** (`*.Tests.Unit`): domain rules, services, handlers, repositories on in-memory SQLite.
+- **Integration tests** (`Backend.Api.Tests.Integration`): boot the whole API with
+  `WebApplicationFactory` against a throwaway PostgreSQL 17 container (Testcontainers), and test it
+  over HTTP: authentication, the role matrix, catalog CRUD, cascades and image upload/serving/deletion.
+  They need Docker running.
 
 ### Desktop (Windows)
 

@@ -14,11 +14,17 @@ public static class CreateBoxHandler
 {
     public static async Task<Results<Created<BoxResponse>, BadRequest<ErrorResponse>>> HandleAsync(
         [FromBody] CreateBoxRequest request,
-        [FromServices] IBoxService service)
+        [FromServices] IBoxService service,
+        [FromServices] IGroupService groups)
     {
         try
         {
             var entity = BoxMapper.ToEntity(request);
+            // Sin esta validación, la llave foránea falla en la base de datos y responde 500.
+            if (await groups.FindByIdAsync(request.GroupId) is null)
+                return TypedResults.BadRequest(new ErrorResponse(
+                    [new ValidationError("GroupId", $"Group {request.GroupId} does not exist.")]));
+
             var created = await service.CreateAsync(entity);
             return TypedResults.Created($"/api/boxes/{created.Id}", BoxMapper.ToResponse(created));
         }
