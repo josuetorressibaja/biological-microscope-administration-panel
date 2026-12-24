@@ -134,7 +134,7 @@ async function createWindow() {
     shell.openExternal(url);
     return { action: 'deny' };
   });
-  await mainWindow.loadURL(BACKEND_URL);
+  await mainWindow.loadURL(`${BACKEND_URL}/admin/`);
 }
 
 async function shutdown() {

@@ -118,7 +118,7 @@
         return b is null ? boxId.ToString() : $"{b.Number} - {b.Name}";
     }
 
-    private void ViewDetail(SlideDto slide) => Nav.NavigateTo($"/slides/{slide.Id}");
+    private void ViewDetail(SlideDto slide) => Nav.NavigateTo($"slides/{slide.Id}");
 
     private async Task OpenCreate()
     {
@@ -127,7 +127,7 @@
         var result = await dialog.Result;
         if (result is not null && !result.Canceled && result.Data is int slideId)
         {
-            Nav.NavigateTo($"/slides/{slideId}");
+            Nav.NavigateTo($"slides/{slideId}");
         }
     }
 

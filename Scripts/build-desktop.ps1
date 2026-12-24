@@ -2,7 +2,7 @@
 Builds the Electron desktop distributable:
 1. Publishes the Blazor WASM frontend.
 2. Publishes Backend.Api as a self-contained win-x64 executable.
-3. Merges the WASM output into the backend's wwwroot so Backend.Api serves the SPA.
+3. Copies the WASM output to the backend's wwwroot/admin so Backend.Api serves the SPA at /admin.
 4. Runs electron-builder to produce the Windows installer (Postgres runs embedded
    via the `embedded-postgres` npm package, no Docker required).
 #>
@@ -23,7 +23,7 @@ Write-Host "==> Publishing Frontend (Blazor WASM)..." -ForegroundColor Cyan
 dotnet publish (Join-Path $root 'Frontend') -c Release -o $frontendPublish
 
 Write-Host "==> Publishing Backend.Api (self-contained win-x64)..." -ForegroundColor Cyan
-dotnet publish (Join-Path $root 'Backend.Api') -c Release -r win-x64 --self-contained true `
+dotnet publish (Join-Path $root 'Backend.Api') -c Release -p:ServerRuntime=win-x64 -p:ServerSelfContained=true `
     -p:PublishSingleFile=false -o $backendPublish
 
 Write-Host "==> Pointing the packaged frontend at the same-origin backend..." -ForegroundColor Cyan
@@ -34,7 +34,9 @@ Remove-Item -Path (Join-Path $wasmWwwroot 'appsettings.json.br'), (Join-Path $wa
 Write-Host "==> Merging WASM output into Backend.Api wwwroot..." -ForegroundColor Cyan
 $backendWwwroot = Join-Path $backendPublish 'wwwroot'
 New-Item -ItemType Directory -Path $backendWwwroot -Force | Out-Null
-Copy-Item -Path (Join-Path $wasmWwwroot '*') -Destination $backendWwwroot -Recurse -Force
+$adminWwwroot = Join-Path $backendWwwroot 'admin'
+New-Item -ItemType Directory -Path $adminWwwroot -Force | Out-Null
+Copy-Item -Path (Join-Path $wasmWwwroot '*') -Destination $adminWwwroot -Recurse -Force
 
 Write-Host "==> Staging Electron resources..." -ForegroundColor Cyan
 $resourcesBackend = Join-Path $electronResources 'backend'

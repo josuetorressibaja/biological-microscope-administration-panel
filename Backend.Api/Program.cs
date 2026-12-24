@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
+using UCR.EB.BioMicroscopeAdmin.Backend.Application.Services;
 using UCR.EB.BioMicroscopeAdmin.Backend.DependencyInjection;
 using UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Identity;
 using UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Persistence;
+using UCR.EB.BioMicroscopeAdmin.Microscope.Web;
 
 // wwwroot está en .gitignore (se genera en el publish), pero UseStaticFiles
 // resuelve su WebRootFileProvider al construir el host: si la carpeta no
@@ -29,6 +31,7 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 builder.Services.AddCleanArchitectureServices(builder.Configuration);
+builder.Services.AddMicroscopeSite();
 
 if (builder.Environment.IsDevelopment())
 {
@@ -62,25 +65,39 @@ if (!app.Environment.IsDevelopment() && !builder.Configuration.GetValue<bool>("D
 // Registra los tipos de contenido y la negociación de compresión que Blazor
 // WASM necesita para servir archivos como los .dat de ICU, que no tienen un
 // content-type reconocido por UseStaticFiles por sí solo.
-app.UseBlazorFrameworkFiles();
+// Aquí solo aplica al panel, que se publica en wwwroot/admin.
+app.UseBlazorFrameworkFiles("/admin");
 app.UseStaticFiles();
+
+// El panel usa <base href="/admin/">: sin la barra final, sus rutas no resuelven.
+app.Use((context, next) =>
+{
+    if (context.Request.Path != "/admin") return next(context);
+    context.Response.Redirect("/admin/" + context.Request.QueryString);
+    return Task.CompletedTask;
+});
 
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 app.UseOutputCache();
+app.UseAntiforgery(); // Lo exige MapRazorComponents.
 
 app.MapEndpoints();
 
 app.MapGet("/health", async (AppDbContext db) =>
     await db.Database.CanConnectAsync() ? Results.Ok("ok") : Results.StatusCode(503));
 
-// El empaquetado de escritorio sirve la SPA de Blazor WASM directamente desde
-// wwwroot; las rutas que no coincidan con la API ni con un archivo estático
-// deben caer en index.html para que el enrutamiento del lado del cliente funcione.
-// Una ruta /api desconocida debe devolver 404, no la página de la SPA.
+// Una ruta /api desconocida debe devolver 404, no una página.
 app.MapFallback("/api/{**path}", () => Results.NotFound());
-app.MapFallbackToFile("index.html");
+
+// El panel (SPA de Blazor WASM) vive en /admin; las rutas que no sean un archivo
+// caen en su index.html para que el enrutamiento del lado del cliente funcione.
+app.MapFallbackToFile("/admin/{**path:nonfile}", "admin/index.html");
+
+// El microscopio virtual ocupa el resto del sitio.
+app.MapStaticAssets();
+app.MapMicroscopeSite();
 
 await MigrateDatabaseWithRetryAsync(app);
 
@@ -100,8 +117,12 @@ if (app.Configuration.GetValue<bool>("SeedDemoData"))
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    if (await DemoDataSeeder.SeedAsync(db))
+    var storage = scope.ServiceProvider.GetRequiredService<IFileStorageService>();
+    if (await DemoDataSeeder.SeedAsync(db, storage))
         app.Logger.LogInformation("Seeded demo data into an empty database");
+    // Sin un bucket, un redespliegue borra los archivos pero no la base de datos.
+    else if (await DemoDataSeeder.RestoreLostImagesAsync(db, storage) is > 0 and var restored)
+        app.Logger.LogInformation("Restored {Count} demo images missing from storage", restored);
 }
 
 await app.RunAsync();

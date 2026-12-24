@@ -1,0 +1,29 @@
+@* Una lámina como el objeto real: vidrio con el extremo esmerilado, donde va el código, y el cubreobjetos. *@
+<a class="glass @(Slide.CoverUrl is null ? "glass-empty" : "")" href="laminas/@Slide.Id">
+    <span class="frosted">
+        <span class="code">@Slide.Code</span>
+        @if (Slide.Objectives.Count > 0)
+        {
+            <span class="rings" title="@($"Objetivos: {string.Join(", ", Slide.Objectives.Select(o => $"{o}x"))}")">
+                @foreach (var objective in Slide.Objectives)
+                {
+                    <span class="ring objective-@objective"></span>
+                }
+            </span>
+        }
+    </span>
+    <span class="coverslip">
+        @if (Slide.CoverUrl is not null)
+        {
+            <img src="@Slide.CoverUrl" alt="" loading="lazy" />
+        }
+    </span>
+    <span class="caption">
+        <strong>@Slide.Name</strong>
+        <span>@(Slide.CoverUrl is null ? "Sin imágenes todavía" : Slide.Stain ?? "Sin tinción registrada")</span>
+    </span>
+</a>
+
+@code {
+    [Parameter, EditorRequired] public PublicSlideSummaryResponse Slide { get; set; } = null!;
+}

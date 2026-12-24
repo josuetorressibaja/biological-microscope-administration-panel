@@ -1,0 +1,9 @@
+<section class="empty">
+    <h1>@Title</h1>
+    <p>Puede que el enlace esté mal escrito o que la lámina ya no esté publicada.</p>
+    <a class="button" href="">Ver la colección</a>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+}
