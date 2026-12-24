@@ -4,15 +4,21 @@
 
 @* El microscopio: la platina a la izquierda y los mandos a la derecha (abajo en el celular). *@
 <div class="microscope" @ref="_root" style="@StageVariables">
-    <div class="stage-area @(_eyepiece ? "eyepiece" : "") @(_measuring ? "measuring" : "")">
+    <div class="stage-area @(_eyepiece ? "eyepiece" : "") @(_measuring || _practice is { IsResolved: false } ? "pointing" : "")">
         <div class="stage" @ref="_stage" role="application"
              aria-label="@($"Imagen de {Slide.Name}. Arrastre para mover la lámina y use la rueda o pellizque para acercar.")"></div>
+
+        @if (_view is not null && _current is not null && VisibleMarks.Any())
+        {
+            <MarkLayer Image="_current" View="_view" Marks="VisibleMarks" Selected="_selected"
+                       OnSelect="@(mark => _selected = mark == _selected ? null : mark)" />
+        }
 
         @if (_view is not null && MeasuredPoints is { } points)
         {
             var a = _view.ToScreen(points.Start);
             var b = _view.ToScreen(points.End);
-            <svg class="ruler" aria-hidden="true">
+            <svg class="overlay ruler" aria-hidden="true">
                 <line x1="@Css(a.X)" y1="@Css(a.Y)" x2="@Css(b.X)" y2="@Css(b.Y)" class="ruler-shadow" />
                 <line x1="@Css(a.X)" y1="@Css(a.Y)" x2="@Css(b.X)" y2="@Css(b.Y)" />
                 <circle cx="@Css(a.X)" cy="@Css(a.Y)" r="4" />
@@ -32,6 +38,13 @@
             <p class="stage-message" role="status">@_message</p>
         }
 
+        @if (_selected is not null && VisibleMarks.Contains(_selected))
+        {
+            <p class="stage-message stage-note" role="status">
+                <strong>@_selected.Label.</strong> @(_selected.Description ?? DescriptionOf(_selected.Label))
+            </p>
+        }
+
         <div class="stage-buttons">
             <button type="button" title="Acercar" aria-label="Acercar" @onclick="@(() => ZoomAsync(1.5))">+</button>
             <button type="button" title="Alejar" aria-label="Alejar" @onclick="@(() => ZoomAsync(1 / 1.5))">−</button>
@@ -39,13 +52,18 @@
     </div>
 
     <div class="controls">
+        @if (_tour is not null || _practice is not null)
+        {
+            <LessonPanel Tour="_tour" Practice="_practice" OnMove="MoveAsync" OnRestart="StartPracticeAsync" OnExit="ExitLessonAsync" />
+        }
+
         <fieldset class="revolver">
             <legend>Objetivo</legend>
             <div class="objectives">
                 @foreach (var objective in Revolver.Objectives)
                 {
                     var image = _revolver.At(objective);
-                    <button type="button" class="objective objective-@objective" disabled="@(image is null || !_ready)"
+                    <button type="button" class="objective objective-@objective" disabled="@(image is null || !_ready || _practice is not null)"
                             aria-pressed="@(image is not null && image == _current ? "true" : "false")"
                             title="@(image is null ? $"Esta lámina no tiene imagen a {objective}x" : null)"
                             @onclick="@(() => SelectAsync(image!))">@(objective)x</button>
@@ -56,7 +74,7 @@
                 <div class="other-images">
                     @foreach (var (image, index) in _revolver.Others.Select((image, index) => (image, index)))
                     {
-                        <button type="button" aria-pressed="@(image == _current ? "true" : "false")" disabled="@(!_ready)"
+                        <button type="button" aria-pressed="@(image == _current ? "true" : "false")" disabled="@(!_ready || _practice is not null)"
                                 aria-label="@($"Otra toma {index + 1}{(image.Objective is null ? "" : $", {image.Objective}x")}")"
                                 @onclick="@(() => SelectAsync(image))">
                             <img src="@image.ThumbnailUrl" alt="" loading="lazy" />
@@ -75,6 +93,27 @@
                 }
             </p>
         </fieldset>
+
+        @if (_tour is null && _practice is null && _revolver.All.Any(i => i.Marks.Count > 0))
+        {
+            <fieldset>
+                <legend>Estructuras</legend>
+                <div class="actions">
+                    <button type="button" @onclick="StartTourAsync" disabled="@(!_ready)">Recorrido guiado</button>
+                    <button type="button" @onclick="StartPracticeAsync" disabled="@(!_ready)">Practicar</button>
+                    <button type="button" aria-pressed="@(_showMarks ? "true" : "false")"
+                            @onclick="@(() => _showMarks = !_showMarks)">Mostrar nombres</button>
+                </div>
+                @if (_showMarks && _current is { Marks.Count: 0 })
+                {
+                    <p class="reading">
+                        Esta imagen no tiene estructuras señaladas. Hay en:
+                        @string.Join(", ", _revolver.All.Where(i => i.Marks.Count > 0)
+                            .Select(i => i.Objective is null ? "otra toma" : $"{i.Objective}x").Distinct()).
+                    </p>
+                }
+            </fieldset>
+        }
 
         <fieldset>
             <legend>Enfoque</legend>
@@ -110,7 +149,7 @@
             <legend>Herramientas</legend>
             <div class="actions">
                 <button type="button" aria-pressed="@(_measuring ? "true" : "false")" @onclick="ToggleMeasuringAsync"
-                        disabled="@(!_ready || _current?.MicronsPerPixel is null)">Regla</button>
+                        disabled="@(!_ready || _current?.MicronsPerPixel is null || _practice is not null)">Regla</button>
                 <button type="button" aria-pressed="@(_eyepiece ? "true" : "false")"
                         @onclick="@(() => _eyepiece = !_eyepiece)">Vista de ocular</button>
                 <button type="button" @onclick="ShowWholeFieldAsync" disabled="@(!_ready)">Campo completo</button>
@@ -154,6 +193,11 @@
     private bool _measuring;
     private Point? _start, _end, _hover;
 
+    private Tour? _tour;
+    private Practice? _practice;
+    private bool _showMarks;
+    private ViewerAnnotation? _selected;
+
     private bool _canGoFullscreen;
     private string? _copied;
 
@@ -163,6 +207,22 @@
 
     private (Point Start, Point End)? MeasuredPoints =>
         _measuring && _start is { } start && (_end ?? _hover) is { } end ? (start, end) : null;
+
+    /// <summary>During a lesson only its own structures are shown, and in a question not until it is resolved.</summary>
+    private IEnumerable<ViewerAnnotation> VisibleMarks
+    {
+        get
+        {
+            if (_practice is not null)
+                return _practice is { IsResolved: true, Current: { } question } && question.Image == _current ? question.Examples : [];
+            if (_tour is not null)
+                return _tour.Current.Image == _current ? _current.Marks.Where(m => m.Is(_tour.Current.Annotation.Label)) : [];
+            return _showMarks && _current is not null ? _current.Marks : [];
+        }
+    }
+
+    private string? DescriptionOf(string label) =>
+        _current?.Marks.FirstOrDefault(m => m.Is(label) && m.Description is not null)?.Description;
 
     private string MeasuredLength => MeasuredPoints is { } points && _current?.MicronsPerPixel is { } scale
         ? Length.Format(points.Start.DistanceTo(points.End) * scale)
@@ -209,7 +269,7 @@
     private async Task SelectAsync(ViewerImage image)
     {
         if (image == _current) return;
-        var center = new Point(image.Width / 2.0, image.Height / 2.0);
+        var center = Middle(image);
         var reached = true;
         if (_current is not null && _view is not null)
             (center, reached) = Stage.Move(_current, _view.Center, image);
@@ -225,6 +285,7 @@
         _view = null;
         _start = _end = _hover = null;
         _message = null;
+        _selected = null;
         if (image.MicronsPerPixel is null && _measuring) await ToggleMeasuringAsync();
         if (!await _viewer!.InvokeAsync<bool>("open", image.TilesUrl, center.X, center.Y, zoom))
             _message = "No se pudo cargar esta imagen. Pruebe con otro objetivo o recargue la página.";
@@ -247,8 +308,16 @@
     }
 
     [JSInvokable]
-    public void OnMeasurePoint(double x, double y)
+    public void OnTap(double x, double y)
     {
+        if (_practice is not null)
+        {
+            // A fingertip is not a precise pointer.
+            _practice.Point(new Point(x, y), tolerance: 10 * (_view?.Scale ?? 1));
+            StateHasChanged();
+            return;
+        }
+
         if (_start is null || _end is not null)
             (_start, _end, _hover) = (new Point(x, y), null, null);
         else
@@ -257,7 +326,7 @@
     }
 
     [JSInvokable]
-    public void OnMeasureHover(double x, double y)
+    public void OnHover(double x, double y)
     {
         if (_start is null || _end is not null) return;
         _hover = new Point(x, y);
@@ -268,8 +337,65 @@
     {
         _measuring = !_measuring;
         _start = _end = _hover = null;
-        await _viewer!.InvokeVoidAsync("setMeasuring", _measuring);
+        await ReportTapsAsync();
     }
+
+    private async Task ReportTapsAsync() =>
+        await _viewer!.InvokeVoidAsync("setTapping", _measuring || _practice is not null, _measuring);
+
+    private async Task StartTourAsync()
+    {
+        _tour = new Tour(_revolver.All);
+        await ShowTourStepAsync();
+    }
+
+    private async Task StartPracticeAsync()
+    {
+        _practice = new Practice(_revolver.All, Random.Shared);
+        _focus.Restore();
+        if (_measuring) await ToggleMeasuringAsync();
+        await ReportTapsAsync();
+        await ShowQuestionAsync();
+    }
+
+    private async Task MoveAsync(bool forward)
+    {
+        if (_practice is not null)
+        {
+            _practice.Next();
+            await ShowQuestionAsync();
+        }
+        else if (_tour is not null)
+        {
+            if (forward) _tour.Next(); else _tour.Previous();
+            await ShowTourStepAsync();
+        }
+    }
+
+    private async Task ExitLessonAsync()
+    {
+        _tour = null;
+        _practice = null;
+        await ReportTapsAsync();
+    }
+
+    private async Task ShowTourStepAsync()
+    {
+        var (image, mark) = _tour!.Current;
+        if (image != _current) await OpenAsync(image, Middle(image), zoom: 1);
+        var center = mark.CenterIn(image);
+        // The user may have moved on while the image was loading.
+        if (image == _current && _message is null)
+            await _viewer!.InvokeVoidAsync("focusOn", center.X, center.Y, mark.RadiusIn(image));
+    }
+
+    /// <summary>Always starts from the whole field, so the view doesn't give the answer away.</summary>
+    private async Task ShowQuestionAsync()
+    {
+        if (_practice?.Current is { } question) await OpenAsync(question.Image, Middle(question.Image), zoom: 1);
+    }
+
+    private static Point Middle(ViewerImage image) => new(image.Width / 2.0, image.Height / 2.0);
 
     private async Task ZoomAsync(double factor)
     {

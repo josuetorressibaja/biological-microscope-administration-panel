@@ -24,6 +24,8 @@ official UCR site.
 | Public catalog | Administration panel |
 |---|---|
 | ![Catalog](docs/screenshots/catalog.jpg) | ![Slides list](docs/screenshots/slides.jpg) |
+| **Practice mode** | **Pointing out structures** |
+| ![Practice: point at the macronucleus](docs/screenshots/practice.jpg) | ![Annotation editor](docs/screenshots/annotations.jpg) |
 
 ## Features
 
@@ -34,6 +36,8 @@ official UCR site.
 - **Coarse and fine focus** with a depth of field that shrinks as magnification grows, and a practice
   mode that loses the focus so the student has to find it. Focus is simulated with blur.
 - **Scale bar and ruler** in micrometers, lamp and diaphragm, eyepiece view, full screen, touch gestures.
+- **Structures** pointed out by the lab: a layer with their names, a **guided tour**, and a **practice
+  mode** ("point at the heterocyst") that says what the student pointed at instead and keeps score.
 - **Links to an exact view**: the address always holds the slide, objective, position and zoom.
 - Server-rendered catalog with search and filters that work without JavaScript.
 
@@ -45,6 +49,8 @@ official UCR site.
 - **Background image pipeline**: uploads return at once; a worker generates a thumbnail and a Deep
   Zoom tile pyramid with libvips, and the panel shows each image's progress, with a retry if it fails.
 - **Image storage** on local disk or in a private S3-compatible bucket (Cloudflare R2, MinIO).
+- **Annotations**: click on an image to point out a structure, name it and explain it. The list order is
+  the tour order.
 - **Draft / published slides**, and an anonymous, cached **public API** that exposes only the
   published ones, for the virtual microscope.
 - **Authentication and roles**: JWT bearer tokens issued by ASP.NET Core Identity. *Admins* can
@@ -108,7 +114,7 @@ Highlights:
 - **Files are served by the API** under `/media/{id}/...`, so drafts stay private: thumbnails and tiles
   of published slides are public and cacheable by a CDN for one hour, and everything else needs a
   short-lived media token that only works for images.
-- **The optics are plain C#** (scale, ruler, focus, stage position, shareable links) and unit tested. The
+- **The optics and lessons are plain C#** (scale, ruler, focus, stage position, tour, practice) and unit tested. The
   JavaScript module only moves the image and reports what is on screen.
 - **One host, no CORS**: the API lives under `/api`, the panel under `/admin` and the microscope at the
   root, so deep links and page reloads work in all of them and one free instance runs everything.

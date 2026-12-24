@@ -8,6 +8,7 @@ internal record SlideDetailResponse(int Id, string Code, string Name, int BoxId,
 internal record PagedSlidesResponse(List<SlideResponse> Items, int TotalCount, int Page, int PageSize);
 internal record ImageResponse(int Id, string FileUrl, string FileName, int Order, DateTime UploadedAt, int SlideId, int? Objective, decimal? MicronsPerPixel,
     string Status, string? ProcessingError, string? ThumbnailUrl, int? Width, int? Height);
+internal record AnnotationBody(string Label, string? Description, double X, double Y, double Radius);
 internal record MediaTokenResponse(string Token, DateTime ExpiresAtUtc);
 
 // Request bodies sent to the backend.
@@ -19,6 +20,7 @@ internal record UpdateSlideRequest(string? Description, string? Observations, st
 internal record UpdateSlidePublicationRequest(bool IsPublished);
 internal record UpdateImageOrderRequest(int Order);
 internal record UpdateImageCalibrationRequest(int? Objective, decimal? MicronsPerPixel);
+internal record ReplaceAnnotationsRequest(List<AnnotationBody> Annotations);
 
 // Authentication.
 internal record LoginRequest(string Email, string Password);

@@ -97,7 +97,7 @@ public class DemoDataSeederTests
 
         // Assert
         using var check = database.CreateContext();
-        var slides = await check.Slides.Include(s => s.Images).Where(s => s.Images.Any()).ToListAsync();
+        var slides = await check.Slides.Include(s => s.Images).ThenInclude(i => i.Annotations).Where(s => s.Images.Any()).ToListAsync();
         Assert.Equal(6, slides.Count);
         Assert.All(slides, s => Assert.Contains("sintéticas", s.Observations!.Value));
         Assert.All(slides.SelectMany(s => s.Images), i =>
@@ -106,6 +106,7 @@ public class DemoDataSeederTests
             Assert.NotNull(i.Objective);
             Assert.NotNull(i.MicronsPerPixel);
         });
+        Assert.Equal(5, slides.SelectMany(s => s.Images).Count(i => i.Annotations.Count > 0));
     }
 
     [Fact]

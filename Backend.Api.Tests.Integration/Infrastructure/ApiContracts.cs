@@ -18,4 +18,7 @@ public record PublicGroupResponse(int Id, string Name, List<PublicBoxResponse> B
 public record PublicBoxResponse(int Id, int Number, string Name, List<PublicSlideSummaryResponse> Slides);
 public record PublicSlideSummaryResponse(int Id, string Code, string Name, string? Stain, string? CoverUrl, List<int> Objectives);
 public record PublicSlideResponse(int Id, string Code, string Name, string? Description, string? Observations, string? Stain, string GroupName, string BoxName, List<PublicImageResponse> Images);
-public record PublicImageResponse(int Id, string TilesUrl, string ThumbnailUrl, int Width, int Height, int? Objective, decimal? MicronsPerPixel);
+public record PublicImageResponse(int Id, string TilesUrl, string ThumbnailUrl, int Width, int Height, int? Objective, decimal? MicronsPerPixel,
+    List<AnnotationResponse> Annotations);
+
+public record AnnotationResponse(int Id, string Label, string? Description, double X, double Y, double Radius);

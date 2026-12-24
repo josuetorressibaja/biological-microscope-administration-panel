@@ -43,8 +43,10 @@ public class PublicApiTests(ApiFactory api)
         var summary = Assert.Single(await ListSlidesAsync(anonymous), s => s.Id == slide.Id);
 
         Assert.Equal("Gram", detail!.Stain);
-        Assert.Equal([new PublicImageResponse(
-            image.Id, $"/media/{image.Id}/tiles.dzi", $"/media/{image.Id}/thumbnail.jpg", 1, 1, 40, 0.25m)], detail.Images);
+        var shown = Assert.Single(detail.Images);
+        Assert.Empty(shown.Annotations);
+        Assert.Equal(new PublicImageResponse(
+            image.Id, $"/media/{image.Id}/tiles.dzi", $"/media/{image.Id}/thumbnail.jpg", 1, 1, 40, 0.25m, shown.Annotations), shown);
         Assert.Equal([40], summary.Objectives);
         Assert.Equal(image.ThumbnailUrl, summary.CoverUrl);
     }

@@ -9,6 +9,12 @@ public interface IImageService
     Task<ImageDto> UpdateOrderAsync(int id, UpdateImageOrderDto dto);
     Task<ImageDto> UpdateCalibrationAsync(int id, UpdateImageCalibrationDto dto);
 
+    /// <summary>Structures pointed out on an image, in the order of the guided tour.</summary>
+    Task<List<AnnotationDto>> ListAnnotationsAsync(int id);
+
+    /// <summary>Replaces all the annotations of an image.</summary>
+    Task SaveAnnotationsAsync(int id, List<AnnotationDto> annotations);
+
     /// <summary>Queues a failed image for processing again.</summary>
     Task ReprocessAsync(int id);
 

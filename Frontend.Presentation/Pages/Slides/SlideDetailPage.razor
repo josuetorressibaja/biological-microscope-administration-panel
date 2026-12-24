@@ -159,6 +159,14 @@ else
                                                aria-label="Objetivo y calibración"
                                                OnClick="@(() => EditCalibration(context))" />
                             </MudTooltip>
+                            @if (context.IsReady)
+                            {
+                                <MudTooltip Text="Señalar estructuras">
+                                    <MudIconButton Icon="@Icons.Material.Filled.AddLocationAlt" Color="Color.Primary"
+                                                   aria-label="Señalar estructuras"
+                                                   OnClick="@(() => EditAnnotations(context))" />
+                                </MudTooltip>
+                            }
                             @if (context.HasFailed)
                             {
                                 <MudTooltip Text="Reintentar el procesamiento">
@@ -306,6 +314,19 @@ else
         }
         catch (Exception ex) { Snackbar.Add($"Error al cambiar la publicación: {ex.Message}", Severity.Error); }
         finally { _publishing = false; }
+    }
+
+    private async Task EditAnnotations(ImageDto image)
+    {
+        var parameters = new DialogParameters<AnnotationsDialog>
+        {
+            { x => x.Image, image },
+            { x => x.ServerUrl, ServerUrl },
+            { x => x.MediaToken, _mediaToken }
+        };
+        // Un clic afuera o Escape perderían los cambios sin guardar.
+        var options = new DialogOptions { FullScreen = true, BackdropClick = false, CloseOnEscapeKey = false };
+        await DialogService.ShowAsync<AnnotationsDialog>("Señalar estructuras", parameters, options);
     }
 
     private async Task EditCalibration(ImageDto image)

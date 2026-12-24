@@ -1,0 +1,71 @@
+@* El recorrido guiado o la práctica en curso. Reemplaza al bloque "Estructuras" mientras dura. *@
+<section class="lesson" aria-live="polite">
+    @if (Tour is not null)
+    {
+        <p class="progress">Recorrido guiado, @(Tour.Index + 1) de @Tour.Steps.Count</p>
+        <h2>@Tour.Current.Annotation.Label</h2>
+        @if (Tour.Current.Annotation.Description is { } description)
+        {
+            <p>@description</p>
+        }
+        <div class="actions">
+            <button type="button" disabled="@Tour.IsFirst" @onclick="@(() => OnMove.InvokeAsync(false))">Anterior</button>
+            @if (!Tour.IsLast)
+            {
+                <button type="button" class="primary" @onclick="@(() => OnMove.InvokeAsync(true))">Siguiente</button>
+            }
+            <button type="button" class="@(Tour.IsLast ? "primary" : "")" @onclick="OnExit">Terminar</button>
+        </div>
+    }
+    else if (Practice?.Current is { } question)
+    {
+        <p class="progress">Práctica, @(Practice.Index + 1) de @Practice.Questions.Count</p>
+        <h2>Señale: @question.Label</h2>
+        <p class="@(Practice.LastAnswer is null ? "" : Practice.LastAnswer.IsCorrect ? "right" : "wrong")">@Feedback(question)</p>
+        <div class="actions">
+            @if (Practice.IsResolved)
+            {
+                <button type="button" class="primary" @onclick="@(() => OnMove.InvokeAsync(true))">
+                    @(Practice.Index + 1 < Practice.Questions.Count ? "Siguiente" : "Ver resultado")
+                </button>
+            }
+            else
+            {
+                <button type="button" @onclick="Practice.Reveal">Mostrar respuesta</button>
+            }
+            <button type="button" @onclick="OnExit">Terminar</button>
+        </div>
+    }
+    else if (Practice is not null)
+    {
+        <p class="progress">Práctica terminada</p>
+        <h2>@Practice.Score de @Practice.Questions.Count al primer intento</h2>
+        <div class="actions">
+            <button type="button" class="primary" @onclick="OnRestart">Repetir</button>
+            <button type="button" @onclick="OnExit">Terminar</button>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter] public Tour? Tour { get; set; }
+    [Parameter] public Practice? Practice { get; set; }
+
+    /// <summary>True to go to the next stop or question, false to go back.</summary>
+    [Parameter] public EventCallback<bool> OnMove { get; set; }
+    [Parameter] public EventCallback OnRestart { get; set; }
+    [Parameter] public EventCallback OnExit { get; set; }
+
+    private string Feedback(Question question)
+    {
+        var description = question.Examples.Select(mark => mark.Description).FirstOrDefault(text => text is not null);
+        return Practice switch
+        {
+            { WasRevealed: true } => $"Está marcado en la imagen. {description}",
+            { LastAnswer.IsCorrect: true } => $"¡Correcto! {description}",
+            { LastAnswer.Instead: { } other } => $"Ahí está marcado: {other}. Siga buscando.",
+            { LastAnswer: not null } => "Ese punto no está marcado como esa estructura. Pruebe en otro lugar.",
+            _ => "Toque la estructura en la imagen. Puede moverse y acercarse.",
+        };
+    }
+}

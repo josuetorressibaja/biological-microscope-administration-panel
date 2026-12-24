@@ -1,0 +1,235 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject IImageService ImageService
+@inject ISnackbar Snackbar
+
+@* Editor de las estructuras señaladas en una imagen. Usa el mismo módulo de imagen que el microscopio. *@
+<MudDialog ContentStyle="padding: 0; overflow-y: auto;" ContentClass="d-flex flex-wrap flex-md-nowrap">
+    <TitleContent>Señalar estructuras: @Image.FileName</TitleContent>
+    <DialogContent>
+        <div class="flex-grow-1" style="position: relative; overflow: hidden; min-width: 280px; height: min(calc(100dvh - 140px), 120vw); background: #222;">
+            <div @ref="_stage" style="position: absolute; inset: 0; cursor: crosshair;"></div>
+            @if (_view is not null)
+            {
+                <svg style="position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;">
+                    @foreach (var mark in _marks)
+                    {
+                        var (x, y) = _view.ToScreen(mark.X * Image.Width!.Value, mark.Y * Image.Height!.Value);
+                        var radius = Css(Math.Max(mark.Radius * Image.Width!.Value / _view.Scale, 4));
+                        var color = mark == _selected ? "#00c0f3" : "#ffe36e";
+                        <circle cx="@Css(x)" cy="@Css(y)" r="@radius" fill="none" stroke="black" stroke-opacity="0.5" stroke-width="5" />
+                        <circle cx="@Css(x)" cy="@Css(y)" r="@radius" fill="none" stroke="@color" stroke-width="2.5" />
+                    }
+                </svg>
+            }
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error" Class="ma-4" Style="position: relative;">@_error</MudAlert>
+            }
+        </div>
+        <div class="pa-4" style="width: min(360px, 100%); flex: 0 0 auto; max-height: calc(100dvh - 140px); overflow-y: auto;">
+            <MudText Typo="Typo.body2" Class="mb-3 mud-text-secondary">
+                Haga clic en la imagen para señalar una estructura, o sobre una ya señalada para editarla.
+                Repita el nombre para dar más ejemplos de la misma. El orden de la lista es el del recorrido guiado.
+            </MudText>
+            @if (_moving)
+            {
+                <MudAlert Severity="Severity.Info" Class="mb-3">Haga clic en la nueva posición.</MudAlert>
+            }
+            @foreach (var (mark, index) in _marks.Select((mark, index) => (mark, index)))
+            {
+                <MudPaper @key="mark" Outlined="true" Class="pa-2 mb-2">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="0">
+                        <MudButton Class="flex-grow-1 justify-start" Color="@(mark == _selected ? Color.Primary : Color.Default)"
+                                   OnClick="@(() => SelectAsync(mark, show: true))">
+                            @(index + 1). @(string.IsNullOrWhiteSpace(mark.Label) ? "(sin nombre)" : mark.Label)
+                        </MudButton>
+                        <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" Disabled="@(index == 0)"
+                                       aria-label="Subir" OnClick="@(() => Swap(index, index - 1))" />
+                        <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" Disabled="@(index == _marks.Count - 1)"
+                                       aria-label="Bajar" OnClick="@(() => Swap(index, index + 1))" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
+                                       aria-label="Quitar" OnClick="@(() => Remove(mark))" />
+                    </MudStack>
+                    @if (mark == _selected)
+                    {
+                        <div class="pa-2">
+                            <MudTextField @bind-Value="mark.Label" Label="Nombre" Immediate="true" AutoFocus="true"
+                                          MaxLength="AnnotationDto.MaxLabelLength" />
+                            <MudTextField @bind-Value="mark.Description" Label="Explicación (opcional)" Lines="3" Class="mt-2" />
+                            <MudText Typo="Typo.caption" Class="mt-3 d-block">Tamaño</MudText>
+                            <MudSlider T="double" Min="0" Max="100" Step="0.5" Value="@SizeOf(mark)"
+                                       ValueChanged="@(size => SetSize(mark, size))" aria-label="Tamaño" />
+                            <MudButton StartIcon="@Icons.Material.Filled.OpenWith" Size="Size.Small"
+                                       OnClick="@(() => _moving = !_moving)">
+                                @(_moving ? "Cancelar" : "Mover")
+                            </MudButton>
+                        </div>
+                    }
+                </MudPaper>
+            }
+        </div>
+    </DialogContent>
+    <DialogActions>
+        @if (_marks.Any(m => string.IsNullOrWhiteSpace(m.Label)))
+        {
+            <MudText Typo="Typo.body2" Color="Color.Error" Class="mr-4">Falta el nombre de alguna estructura.</MudText>
+        }
+        <MudButton OnClick="@(() => MudDialog.Cancel())">Cancelar</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync"
+                   Disabled="@(!_loaded || _saving || _marks.Any(m => string.IsNullOrWhiteSpace(m.Label)))">Guardar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public ImageDto Image { get; set; } = null!;
+    [Parameter, EditorRequired] public string ServerUrl { get; set; } = "";
+    [Parameter, EditorRequired] public string MediaToken { get; set; } = "";
+
+    /// <summary>An annotation while it is being edited.</summary>
+    private sealed class Mark
+    {
+        public string Label { get; set; } = "";
+        public string? Description { get; set; }
+        public double X { get; set; }
+        public double Y { get; set; }
+        public double Radius { get; set; }
+    }
+
+    /// <summary>The part of the image on screen, as reported by viewer.js. Scale is image pixels per screen pixel.</summary>
+    public sealed record StageView(double CenterX, double CenterY, double Scale, double Width, double Height)
+    {
+        public (double X, double Y) ToScreen(double x, double y) =>
+            ((x - CenterX) / Scale + Width / 2, (y - CenterY) / Scale + Height / 2);
+    }
+
+    private ElementReference _stage;
+    private IJSObjectReference? _module, _viewer;
+    private DotNetObjectReference<AnnotationsDialog>? _self;
+    private StageView? _view;
+    private string? _error;
+
+    private List<Mark> _marks = [];
+    private Mark? _selected;
+    private bool _moving, _loaded, _saving;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            _marks = (await ImageService.ListAnnotationsAsync(Image.Id))
+                .Select(a => new Mark { Label = a.Label, Description = a.Description, X = a.X, Y = a.Y, Radius = a.Radius })
+                .ToList();
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", $"{ServerUrl}/microscope/viewer.js");
+            _self = DotNetObjectReference.Create(this);
+            _viewer = await _module.InvokeAsync<IJSObjectReference>("create", _stage, _self);
+            await _viewer.InvokeVoidAsync("setTapping", true, false);
+            _loaded = await _viewer.InvokeAsync<bool>("open", $"{ServerUrl}/media/{Image.Id}/tiles.dzi?token={MediaToken}",
+                Image.Width / 2.0, Image.Height / 2.0, 1);
+            if (!_loaded) _error = "No se pudo cargar la imagen.";
+        }
+        catch (Exception ex) when (ex is JSException or HttpRequestException)
+        {
+            _error = "No se pudo abrir el editor. Ciérrelo e inténtelo de nuevo.";
+        }
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnViewChanged(StageView view)
+    {
+        _view = view;
+        StateHasChanged();
+    }
+
+    /// <summary>The panel doesn't keep the view in the address, unlike the microscope.</summary>
+    [JSInvokable]
+    public string? OnViewSettled(double zoom) => null;
+
+    [JSInvokable]
+    public async Task OnTap(double x, double y)
+    {
+        double width = Image.Width!.Value, height = Image.Height!.Value;
+        var (fractionX, fractionY) = (Math.Clamp(x / width, 0, 1), Math.Clamp(y / height, 0, 1));
+
+        if (_moving && _selected is not null)
+        {
+            (_selected.X, _selected.Y) = (fractionX, fractionY);
+            _moving = false;
+        }
+        else if (_marks.Where(m => Math.Sqrt(Math.Pow(m.X * width - x, 2) + Math.Pow(m.Y * height - y, 2)) <= m.Radius * width).MinBy(m => m.Radius) is { } existing)
+        {
+            await SelectAsync(existing, show: false);
+        }
+        else if (_marks.Count >= AnnotationDto.MaxPerImage)
+        {
+            Snackbar.Add($"Una imagen admite hasta {AnnotationDto.MaxPerImage} estructuras.", Severity.Warning);
+        }
+        else
+        {
+            // Del tamaño de una moneda en pantalla, sea cual sea el acercamiento.
+            var radius = Math.Clamp(30 * (_view?.Scale ?? 1) / width, AnnotationDto.MinRadius, AnnotationDto.MaxRadius);
+            _selected = new Mark { X = fractionX, Y = fractionY, Radius = radius };
+            _marks.Add(_selected);
+        }
+        StateHasChanged();
+    }
+
+    private async Task SelectAsync(Mark mark, bool show)
+    {
+        _selected = mark;
+        _moving = false;
+        if (show && _viewer is not null)
+            await _viewer.InvokeVoidAsync("focusOn", mark.X * Image.Width, mark.Y * Image.Height, mark.Radius * Image.Width);
+    }
+
+    private void Swap(int a, int b) => (_marks[a], _marks[b]) = (_marks[b], _marks[a]);
+
+    private void Remove(Mark mark)
+    {
+        _marks.Remove(mark);
+        if (mark == _selected) (_selected, _moving) = (null, false);
+    }
+
+    // Escala logarítmica: el mismo control sirve para una célula y para una colonia entera.
+    private static readonly double SizeRange = Math.Log(AnnotationDto.MaxRadius / AnnotationDto.MinRadius);
+
+    private static double SizeOf(Mark mark) => 100 * Math.Log(mark.Radius / AnnotationDto.MinRadius) / SizeRange;
+
+    private static void SetSize(Mark mark, double size) =>
+        mark.Radius = Math.Clamp(AnnotationDto.MinRadius * Math.Exp(size / 100 * SizeRange), AnnotationDto.MinRadius, AnnotationDto.MaxRadius);
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        try
+        {
+            await ImageService.SaveAnnotationsAsync(Image.Id, _marks
+                .Select(m => new AnnotationDto(m.Label.Trim(), m.Description, m.X, m.Y, m.Radius)).ToList());
+            Snackbar.Add("Estructuras guardadas.", Severity.Success);
+            MudDialog.Close();
+        }
+        catch (Exception ex) { Snackbar.Add($"Error al guardar: {ex.Message}", Severity.Error); }
+        finally { _saving = false; }
+    }
+
+    private static string Css(double value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_viewer is not null)
+            {
+                await _viewer.InvokeVoidAsync("dispose");
+                await _viewer.DisposeAsync();
+            }
+            if (_module is not null) await _module.DisposeAsync();
+        }
+        catch (JSException) { }
+        _self?.Dispose();
+    }
+}

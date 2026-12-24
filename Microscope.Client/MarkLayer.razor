@@ -1,0 +1,32 @@
+@* Dibuja estructuras señaladas sobre la imagen. *@
+<svg class="overlay" aria-hidden="true">
+    @foreach (var mark in Marks)
+    {
+        var center = View.ToScreen(mark.CenterIn(Image));
+        var radius = Math.Max(mark.RadiusIn(Image) / View.Scale, 6);
+        <circle class="mark-shadow" cx="@Css(center.X)" cy="@Css(center.Y)" r="@Css(radius)" />
+        <circle class="mark" cx="@Css(center.X)" cy="@Css(center.Y)" r="@Css(radius)" />
+    }
+</svg>
+@foreach (var mark in Marks)
+{
+    var center = View.ToScreen(mark.CenterIn(Image));
+    var top = center.Y - Math.Max(mark.RadiusIn(Image) / View.Scale, 6);
+    @* Las que quedan fuera de la pantalla no se ven, así que tampoco deben recibir el foco. *@
+    if (center.X >= 0 && center.X <= View.Width && center.Y >= 0 && center.Y <= View.Height)
+    {
+        <button type="button" @key="mark.Id" class="mark-label" style="left:@Css(center.X)px; top:@Css(Math.Max(top, 34))px"
+                aria-pressed="@(mark == Selected ? "true" : "false")"
+                @onclick="@(() => OnSelect.InvokeAsync(mark))">@mark.Label</button>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public ViewerImage Image { get; set; } = null!;
+    [Parameter, EditorRequired] public Viewport View { get; set; } = null!;
+    [Parameter, EditorRequired] public IEnumerable<ViewerAnnotation> Marks { get; set; } = [];
+    [Parameter] public ViewerAnnotation? Selected { get; set; }
+    [Parameter] public EventCallback<ViewerAnnotation> OnSelect { get; set; }
+
+    private static string Css(double value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+}

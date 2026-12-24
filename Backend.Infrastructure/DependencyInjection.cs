@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<IBoxRepository, EfBoxRepository>();
         services.AddScoped<ISlideRepository, EfSlideRepository>();
         services.AddScoped<IImageRepository, EfImageRepository>();
+        services.AddScoped<IAnnotationRepository, EfAnnotationRepository>();
 
         services.AddScoped<IPendingFileDeletionRepository, EfPendingFileDeletionRepository>();
 

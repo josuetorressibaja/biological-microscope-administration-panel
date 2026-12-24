@@ -218,6 +218,52 @@ namespace UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Persistence.Migration
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("UCR.EB.BioMicroscopeAdmin.Backend.Domain.Entities.Annotation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("descripcion");
+
+                    b.Property<int>("ImageId")
+                        .HasColumnType("integer")
+                        .HasColumnName("imagen_id");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("etiqueta");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("posicion");
+
+                    b.Property<double>("Radius")
+                        .HasColumnType("double precision")
+                        .HasColumnName("radio");
+
+                    b.Property<double>("X")
+                        .HasColumnType("double precision")
+                        .HasColumnName("x");
+
+                    b.Property<double>("Y")
+                        .HasColumnType("double precision")
+                        .HasColumnName("y");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ImageId");
+
+                    b.ToTable("anotacion", (string)null);
+                });
+
             modelBuilder.Entity("UCR.EB.BioMicroscopeAdmin.Backend.Domain.Entities.Box", b =>
                 {
                     b.Property<int>("Id")
@@ -467,6 +513,15 @@ namespace UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Persistence.Migration
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("UCR.EB.BioMicroscopeAdmin.Backend.Domain.Entities.Annotation", b =>
+                {
+                    b.HasOne("UCR.EB.BioMicroscopeAdmin.Backend.Domain.Entities.Image", null)
+                        .WithMany("Annotations")
+                        .HasForeignKey("ImageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("UCR.EB.BioMicroscopeAdmin.Backend.Domain.Entities.Box", b =>
                 {
                     b.HasOne("UCR.EB.BioMicroscopeAdmin.Backend.Domain.Entities.Group", "Group")
@@ -508,6 +563,11 @@ namespace UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Persistence.Migration
             modelBuilder.Entity("UCR.EB.BioMicroscopeAdmin.Backend.Domain.Entities.Group", b =>
                 {
                     b.Navigation("Boxes");
+                });
+
+            modelBuilder.Entity("UCR.EB.BioMicroscopeAdmin.Backend.Domain.Entities.Image", b =>
+                {
+                    b.Navigation("Annotations");
                 });
 
             modelBuilder.Entity("UCR.EB.BioMicroscopeAdmin.Backend.Domain.Entities.Slide", b =>

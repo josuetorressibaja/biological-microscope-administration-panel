@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using UCR.EB.BioMicroscopeAdmin.Backend.Application.Services;
 using UCR.EB.BioMicroscopeAdmin.Backend.Domain.Entities;
@@ -14,6 +15,8 @@ public static class DemoDataSeeder
 {
     private sealed record SlideSeed(string Code, string Name, string Description, string? Observations = null,
         string? Stain = null, bool Published = true, int[]? Objectives = null);
+
+    private sealed record AnnotationSeed(string Label, string? Description, double X, double Y, double Radius);
 
     private sealed record BoxSeed(int Number, string Name, SlideSeed[] Slides);
 
@@ -152,6 +155,7 @@ public static class DemoDataSeeder
 
     private static async Task AddImagesAsync(Slide slide, SlideSeed seed, IFileStorageService storage)
     {
+        var annotations = LoadAnnotations();
         foreach (var (objective, index) in (seed.Objectives ?? []).Select((o, i) => (o, i)))
         {
             var fileName = $"{seed.Code}_{objective}x.jpg";
@@ -159,12 +163,24 @@ public static class DemoDataSeeder
                 ?? throw new InvalidOperationException($"Demo image {fileName} is not embedded in the assembly.");
             var fileUrl = await storage.SaveAsync(file, fileName);
             // The slide is not saved yet: EF Core sets the foreign key through the collection.
-            slide.Images.Add(new Image(ImageUrl.Create(fileUrl), ImageFileName.Create(fileName), ImageOrder.Create(index + 1), 0)
+            var image = new Image(ImageUrl.Create(fileUrl), ImageFileName.Create(fileName), ImageOrder.Create(index + 1), 0)
             {
                 Objective = Objective.Create(objective),
                 MicronsPerPixel = MicronsPerPixel.Create(MicronsPerPixelByObjective[objective]),
-            });
+            };
+            foreach (var (a, position) in annotations.GetValueOrDefault(fileName, []).Select((a, i) => (a, i + 1)))
+                image.Annotations.Add(new Annotation(0, position, AnnotationLabel.Create(a.Label),
+                    a.Description is null ? null : Text.Create(a.Description), AnnotationArea.Create(a.X, a.Y, a.Radius)));
+            slide.Images.Add(image);
         }
+    }
+
+    /// <summary>Where the structures of each sample image are, by file name. Written by the script that draws them.</summary>
+    private static Dictionary<string, AnnotationSeed[]> LoadAnnotations()
+    {
+        using var file = OpenSample("annotations.json")
+            ?? throw new InvalidOperationException("The demo annotations are not embedded in the assembly.");
+        return JsonSerializer.Deserialize<Dictionary<string, AnnotationSeed[]>>(file, JsonSerializerOptions.Web)!;
     }
 
     private static Stream? OpenSample(string fileName) =>

@@ -40,7 +40,8 @@ export async function create(stage, component) {
     const listeners = new AbortController();
     let frame = 0;
     let opening = 0;
-    let measuring = false;
+    let tapping = false;
+    let hovering = false;
 
     const image = () => viewer.world.getItemAt(0);
     const notify = (method, ...args) => {
@@ -68,7 +69,7 @@ export async function create(stage, component) {
     viewer.addHandler('viewport-change', reportView);
     viewer.addHandler('resize', reportView);
     viewer.addHandler('animation-finish', reportSettled);
-    viewer.addHandler('canvas-double-click', event => { event.preventDefaultAction = measuring; });
+    viewer.addHandler('canvas-double-click', event => { event.preventDefaultAction = tapping; });
 
     const toImage = event => {
         const box = stage.getBoundingClientRect();
@@ -76,14 +77,14 @@ export async function create(stage, component) {
         return image().viewportToImageCoordinates(point);
     };
     viewer.addHandler('canvas-click', event => {
-        if (!measuring || !event.quick || !image()) return;
+        if (!tapping || !event.quick || !image()) return;
         const point = toImage(event.originalEvent);
-        notify('OnMeasurePoint', point.x, point.y);
+        notify('OnTap', point.x, point.y);
     });
     stage.addEventListener('pointermove', event => {
-        if (!measuring || !image() || event.buttons) return;
+        if (!hovering || !image() || event.buttons) return;
         const point = toImage(event);
-        notify('OnMeasureHover', point.x, point.y);
+        notify('OnHover', point.x, point.y);
     }, { signal: listeners.signal });
 
     return {
@@ -118,8 +119,16 @@ export async function create(stage, component) {
         showWholeField() {
             viewer.viewport.goHome();
         },
-        setMeasuring(value) {
-            measuring = value;
+        // Moves so that a circle of the image is centered, with some of its surroundings.
+        focusOn(x, y, radius) {
+            const width = radius * 6;
+            viewer.viewport.fitBoundsWithConstraints(
+                image().imageToViewportRectangle(x - width / 2, y - width / 2, width, width));
+        },
+        // Whether taps on the image, and optionally the pointer's position, are reported.
+        setTapping(taps, hover) {
+            tapping = taps;
+            hovering = hover;
         },
         dispose() {
             listeners.abort();

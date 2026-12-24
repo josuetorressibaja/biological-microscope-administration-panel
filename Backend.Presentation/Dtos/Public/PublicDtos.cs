@@ -1,3 +1,5 @@
+using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Dtos.Annotations;
+
 namespace UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Dtos.Public;
 
 /// <summary>The published collection, as a tree. Groups and boxes without published slides are left out.</summary>
@@ -25,7 +27,8 @@ public record PublicSlideResponse(
 
 /// <summary>
 /// An image of a slide, ready to be viewed. TilesUrl is a Deep Zoom (DZI) descriptor. Objective and
-/// MicronsPerPixel are null when the lab has not set them.
+/// MicronsPerPixel are null when the lab has not set them. Annotations are in the order of the guided tour.
 /// </summary>
 public record PublicImageResponse(
-    int Id, string TilesUrl, string ThumbnailUrl, int Width, int Height, int? Objective, decimal? MicronsPerPixel);
+    int Id, string TilesUrl, string ThumbnailUrl, int Width, int Height, int? Objective, decimal? MicronsPerPixel,
+    List<AnnotationResponse> Annotations);

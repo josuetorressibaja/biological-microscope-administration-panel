@@ -24,7 +24,8 @@ public interface ISlideRepository
     Task<List<Slide>> ListPublishedAsync();
 
     /// <summary>
-    /// Returns the slide with the given id including its images, box and group, or null if it
+    /// Returns the slide with the given id including its images with their annotations, box and
+    /// group, or null if it
     /// does not exist or is not published.
     /// </summary>
     Task<Slide?> ReadPublishedAsync(int id);

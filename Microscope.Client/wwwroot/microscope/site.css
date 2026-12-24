@@ -123,14 +123,23 @@ a { color: var(--accent); text-underline-offset: .2em; }
     filter: blur(var(--blur)) brightness(var(--light)) contrast(var(--contrast));
 }
 .stage .navigator { border: 1px solid rgb(255 255 255 / .6) !important; opacity: 1 !important; }
-.measuring .stage { cursor: crosshair; }
+.pointing .stage { cursor: crosshair; }
 .eyepiece::after {
     content: ""; position: absolute; inset: 0; pointer-events: none;
     background: radial-gradient(circle closest-side, transparent 97%, #000 99.5%);
 }
 .eyepiece .stage .navigator { visibility: hidden; }
 
-.ruler { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.mark, .mark-shadow { fill: none; }
+.mark { stroke: #ffe36e; stroke-width: 2.5; }
+.mark-shadow { stroke: rgb(0 0 0 / .55); stroke-width: 5.5; }
+.microscope button.mark-label {
+    position: absolute; z-index: 1; transform: translate(-50%, calc(-100% - 6px)); padding: .1rem .5rem;
+    background: rgb(0 0 0 / .78); border-color: transparent; color: #ffe36e; font-weight: 600; white-space: nowrap;
+}
+.microscope button.mark-label[aria-pressed=true] { background: #ffe36e; color: #0d1514; }
+
 .ruler line { stroke: #ffe36e; stroke-width: 2; }
 .ruler .ruler-shadow { stroke: rgb(0 0 0 / .6); stroke-width: 5; }
 .ruler circle { fill: #ffe36e; stroke: rgb(0 0 0 / .6); stroke-width: 1.5; }
@@ -142,6 +151,7 @@ a { color: var(--accent); text-underline-offset: .2em; }
 }
 .eyepiece .scale-bar { left: 50%; bottom: 12%; transform: translateX(-50%); }
 .stage-message { left: 50%; top: 1rem; transform: translateX(-50%); width: max-content; max-width: min(90%, 30rem); margin: 0; padding: .5rem .9rem; border-radius: 4px; background: rgb(0 0 0 / .8); }
+.stage-note { top: auto; bottom: 3.5rem; pointer-events: auto; }
 .stage-buttons { position: absolute; right: 1rem; bottom: 1rem; display: grid; gap: .4rem; }
 .stage-buttons button { width: 2.75rem; height: 2.75rem; padding: 0; font-size: 1.35rem; line-height: 1; background: rgb(13 21 20 / .85); }
 
@@ -159,6 +169,15 @@ a { color: var(--accent); text-underline-offset: .2em; }
 .microscope button:hover:not(:disabled) { background: #29403b; }
 .microscope button:disabled { opacity: .4; cursor: not-allowed; }
 .microscope button[aria-pressed=true] { background: #dff3ed; border-color: #dff3ed; color: #0d1514; }
+.lesson { padding: .9rem 0 1rem; }
+.lesson h2 { font-size: 1.25rem; }
+.lesson p { margin: .5rem 0 .9rem; color: #dfe9e6; }
+.lesson .progress { margin: 0 0 .25rem; font-size: .875rem; color: #b4c5c0; font-variant-numeric: tabular-nums; }
+.lesson .right { color: #8fe0a8; }
+.lesson .wrong { color: #ffc08a; }
+.lesson + .revolver { border-top: 1px solid #2b3b38 !important; }
+.microscope button.primary { background: #6fd0ba; border-color: #6fd0ba; color: #0d1514; font-weight: 600; }
+.microscope button.primary:hover:not(:disabled) { background: #90e0cd; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .controls label + .actions { margin-top: .5rem; }
 .objectives { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; }
