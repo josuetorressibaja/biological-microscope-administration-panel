@@ -27,6 +27,10 @@ official UCR site.
 | **Practice mode** | **Pointing out structures** |
 | ![Practice: point at the macronucleus](docs/screenshots/practice.jpg) | ![Annotation editor](docs/screenshots/annotations.jpg) |
 
+**Live class**: the teacher's microscope, and a student's phone following it.
+
+![Live class: teacher and student](docs/screenshots/live-class.jpg)
+
 ## Features
 
 ### Virtual microscope
@@ -38,6 +42,9 @@ official UCR site.
 - **Scale bar and ruler** in micrometers, lamp and diaphragm, eyepiece view, full screen, touch gestures.
 - **Structures** pointed out by the lab: a layer with their names, a **guided tour**, and a **practice
   mode** ("point at the heterocyst") that says what the student pointed at instead and keeps score.
+- **Live classes**: students join with a six-character code, without an account, and their microscopes
+  follow the teacher's: slide, objective, position, zoom and structures. They can explore on their own and
+  come back.
 - **Links to an exact view**: the address always holds the slide, objective, position and zoom.
 - Server-rendered catalog with search and filters that work without JavaScript.
 
@@ -51,6 +58,7 @@ official UCR site.
 - **Image storage** on local disk or in a private S3-compatible bucket (Cloudflare R2, MinIO).
 - **Annotations**: click on an image to point out a structure, name it and explain it. The list order is
   the tour order.
+- **Start a live class** on any published slide, as an admin or a guest.
 - **Draft / published slides**, and an anonymous, cached **public API** that exposes only the
   published ones, for the virtual microscope.
 - **Authentication and roles**: JWT bearer tokens issued by ASP.NET Core Identity. *Admins* can
@@ -68,6 +76,7 @@ official UCR site.
 | Backend | ASP.NET Core 9 Minimal APIs, EF Core 9, Npgsql, ASP.NET Core Identity, JWT |
 | Images | NetVips (libvips), `BackgroundService` + Channels, AWS SDK for S3 / Cloudflare R2 |
 | Microscope | Blazor Web App (static SSR + interactive WebAssembly), OpenSeadragon through JS interop |
+| Live classes | SignalR (typed hub on the server, .NET client in WebAssembly) |
 | Panel | Blazor WebAssembly, MudBlazor |
 | Database | PostgreSQL 17 |
 | Tests | xUnit, Moq, EF Core SQLite in-memory, bUnit, WebApplicationFactory + Testcontainers (over 500 tests) |
@@ -114,6 +123,12 @@ Highlights:
 - **Files are served by the API** under `/media/{id}/...`, so drafts stay private: thumbnails and tiles
   of published slides are public and cacheable by a CDN for one hour, and everything else needs a
   short-lived media token that only works for images.
+- **Leading a live class takes a key, not the code.** The panel opens the teacher's microscope with the key
+  after the `#`, which browsers don't send to the server, and the page removes it from the address at once.
+- **Class updates carry the whole state and a version**, so a late or repeated message can't undo a newer
+  one, and joining halfway or reconnecting needs no special case. The teacher's view is sent at most ten
+  times per second. Classes live in memory: a restart ends them, and running more than one instance would
+  need a shared store and a SignalR backplane.
 - **The optics and lessons are plain C#** (scale, ruler, focus, stage position, tour, practice) and unit tested. The
   JavaScript module only moves the image and reports what is on screen.
 - **One host, no CORS**: the API lives under `/api`, the panel under `/admin` and the microscope at the

@@ -11,4 +11,5 @@ public interface ISlideRepository
     Task<SlideDto> UpdateAsync(int id, UpdateSlideDto dto);
     Task<SlideDto> SetPublishedAsync(int id, bool isPublished);
     Task DeleteAsync(int id);
+    Task<StartedClassDto> StartClassAsync(int id);
 }

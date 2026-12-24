@@ -36,6 +36,7 @@ a { color: var(--accent); text-underline-offset: .2em; }
 }
 .site-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-block: .9rem; }
 .brand { display: flex; align-items: center; gap: .6rem; font-weight: 650; color: inherit; text-decoration: none; }
+.site-header nav { display: flex; flex-wrap: wrap; justify-content: end; gap: .25rem 1.25rem; }
 .site-footer {
     display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 2rem;
     margin-top: 4rem; padding-block: 1.25rem; border-top: 1px solid var(--line);
@@ -99,6 +100,17 @@ a { color: var(--accent); text-underline-offset: .2em; }
 .empty h1, .empty h2 { font-size: 1.5rem; }
 .empty p { color: var(--muted); }
 
+/* Clase en vivo */
+.classroom:empty::before { content: "Entrando a la clase…"; display: block; padding: 3rem 1rem; text-align: center; color: var(--muted); }
+.join form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-top: 1.5rem; }
+.join label { display: grid; gap: .25rem; font-size: .875rem; color: var(--muted); }
+.join input {
+    font-size: 1.5rem; letter-spacing: .15em; text-transform: uppercase; width: 12rem; height: 3rem; padding: 0 .8rem;
+    color: var(--ink); background: var(--glass); border: 1px solid var(--line); border-radius: 4px;
+}
+.join .button { height: 3rem; }
+.join .error { color: #9c2c1f; }
+
 /* Lámina */
 .slide-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; padding-block: .25rem .9rem; }
 .slide-heading h1 { font-size: 1.5rem; font-weight: 650; }
@@ -116,7 +128,7 @@ a { color: var(--accent); text-underline-offset: .2em; }
     display: grid; grid-template-columns: 1fr 19rem; height: max(34rem, calc(100dvh - 9rem));
     background: var(--dark); color: #dfe9e6;
 }
-.stage-area { position: relative; overflow: hidden; min-width: 0; background: #e4e6dc; }
+.stage-area { position: relative; overflow: hidden; min-width: 0; background: #e4e6dc; user-select: none; -webkit-user-select: none; }
 .stage { position: absolute; inset: 0; }
 .stage > .openseadragon-container > .openseadragon-canvas > canvas,
 .stage > .openseadragon-container > .openseadragon-canvas > div > canvas {
@@ -175,6 +187,14 @@ a { color: var(--accent); text-underline-offset: .2em; }
 .lesson .progress { margin: 0 0 .25rem; font-size: .875rem; color: #b4c5c0; font-variant-numeric: tabular-nums; }
 .lesson .right { color: #8fe0a8; }
 .lesson .wrong { color: #ffc08a; }
+.class-panel h2.code { font-size: 1.9rem; letter-spacing: .12em; }
+.class-panel strong { color: #fff; overflow-wrap: anywhere; }
+.class-panel select {
+    width: 100%; min-width: 0; height: 2.3rem; padding: 0 .5rem; font: inherit; font-size: .9375rem;
+    color: #eaf3f0; background: #1c2b28; border: 1px solid #3a4e49; border-radius: 4px;
+}
+.controls .class-panel label { grid-template-columns: 4rem 1fr; margin-bottom: .7rem; }
+.class-panel + .lesson { border-top: 1px solid #2b3b38; }
 .lesson + .revolver { border-top: 1px solid #2b3b38 !important; }
 .microscope button.primary { background: #6fd0ba; border-color: #6fd0ba; color: #0d1514; font-weight: 600; }
 .microscope button.primary:hover:not(:disabled) { background: #90e0cd; }

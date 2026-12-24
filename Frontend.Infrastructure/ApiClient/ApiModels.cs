@@ -26,3 +26,5 @@ internal record ReplaceAnnotationsRequest(List<AnnotationBody> Annotations);
 internal record LoginRequest(string Email, string Password);
 internal record LoginResponse(string AccessToken, DateTime ExpiresAtUtc, string Email, List<string> Roles);
 internal record AuthOptionsResponse(bool DemoLoginEnabled);
+public record StartClassRequest(int SlideId);
+public record StartClassResponse(string Code, string HostKey);

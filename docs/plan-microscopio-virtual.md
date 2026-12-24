@@ -134,6 +134,11 @@ cuenta como error.
 - Grupos de SignalR por sesión; el profesor necesita rol `Admin` o uno nuevo, `Teacher`.
 - Tests: integración del hub con `WebApplicationFactory`.
 
+*Implementado así en la Fase 5:* cualquiera con sesión en el panel puede iniciar una clase, también el
+visitante, porque solo muestra láminas públicas y no cambia la colección; así la demo se puede probar
+completa. Quien la inicia recibe una llave aparte del código. Las clases viven en memoria: se pierden si
+la aplicación se reinicia, y duran 30 minutos sin quien las guía.
+
 ### Fase 6: Plataforma y cierre del ciclo (1 semana)
 - **.NET Aspire AppHost.** `dotnet run` levanta Postgres, MinIO, API, worker y visor, con el
   dashboard de Aspire.

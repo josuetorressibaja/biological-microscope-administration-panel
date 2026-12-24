@@ -229,4 +229,17 @@ public class MicroscopeViewerTests : BunitContext
         Button(viewer, "Ver resultado").Click();
         Assert.Contains("0 de 1 al primer intento", viewer.Find(".lesson").TextContent);
     }
+
+    [Fact]
+    public async Task Practice_GivingUp_MarksTheAnswerOnTheImage()
+    {
+        var viewer = RenderAnnotated("?obj=40");
+        Button(viewer, "Practicar").Click();
+        await ShowWholeFieldAsync(viewer);
+
+        Button(viewer, "Mostrar respuesta").Click();
+
+        Assert.Equal(2, viewer.FindAll(".mark").Count);
+        Assert.Contains("Está marcado en la imagen", viewer.Find(".lesson").TextContent);
+    }
 }

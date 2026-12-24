@@ -11,4 +11,7 @@ public interface ISlideService
     Task<SlideDto> UpdateAsync(int id, UpdateSlideDto dto);
     Task<SlideDto> SetPublishedAsync(int id, bool isPublished);
     Task DeleteAsync(int id);
+
+    /// <summary>Starts a live class on a published slide.</summary>
+    Task<StartedClassDto> StartClassAsync(int id);
 }

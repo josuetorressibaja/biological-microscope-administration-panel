@@ -45,16 +45,20 @@
             </p>
         }
 
-        <div class="stage-buttons">
-            <button type="button" title="Acercar" aria-label="Acercar" @onclick="@(() => ZoomAsync(1.5))">+</button>
-            <button type="button" title="Alejar" aria-label="Alejar" @onclick="@(() => ZoomAsync(1 / 1.5))">−</button>
-        </div>
+        @if (Follow is null)
+        {
+            <div class="stage-buttons">
+                <button type="button" title="Acercar" aria-label="Acercar" @onclick="@(() => ZoomAsync(1.5))">+</button>
+                <button type="button" title="Alejar" aria-label="Alejar" @onclick="@(() => ZoomAsync(1 / 1.5))">−</button>
+            </div>
+        }
     </div>
 
     <div class="controls">
+        @ClassPanel
         @if (_tour is not null || _practice is not null)
         {
-            <LessonPanel Tour="_tour" Practice="_practice" OnMove="MoveAsync" OnRestart="StartPracticeAsync" OnExit="ExitLessonAsync" />
+            <LessonPanel Tour="_tour" Practice="_practice" OnMove="MoveAsync" OnReveal="@(() => _practice?.Reveal())" OnRestart="StartPracticeAsync" OnExit="ExitLessonAsync" />
         }
 
         <fieldset class="revolver">
@@ -63,7 +67,7 @@
                 @foreach (var objective in Revolver.Objectives)
                 {
                     var image = _revolver.At(objective);
-                    <button type="button" class="objective objective-@objective" disabled="@(image is null || !_ready || _practice is not null)"
+                    <button type="button" class="objective objective-@objective" disabled="@(image is null || !CanMove || _practice is not null)"
                             aria-pressed="@(image is not null && image == _current ? "true" : "false")"
                             title="@(image is null ? $"Esta lámina no tiene imagen a {objective}x" : null)"
                             @onclick="@(() => SelectAsync(image!))">@(objective)x</button>
@@ -74,7 +78,7 @@
                 <div class="other-images">
                     @foreach (var (image, index) in _revolver.Others.Select((image, index) => (image, index)))
                     {
-                        <button type="button" aria-pressed="@(image == _current ? "true" : "false")" disabled="@(!_ready || _practice is not null)"
+                        <button type="button" aria-pressed="@(image == _current ? "true" : "false")" disabled="@(!CanMove || _practice is not null)"
                                 aria-label="@($"Otra toma {index + 1}{(image.Objective is null ? "" : $", {image.Objective}x")}")"
                                 @onclick="@(() => SelectAsync(image))">
                             <img src="@image.ThumbnailUrl" alt="" loading="lazy" />
@@ -94,7 +98,7 @@
             </p>
         </fieldset>
 
-        @if (_tour is null && _practice is null && _revolver.All.Any(i => i.Marks.Count > 0))
+        @if (Follow is null && _tour is null && _practice is null && _revolver.All.Any(i => i.Marks.Count > 0))
         {
             <fieldset>
                 <legend>Estructuras</legend>
@@ -149,15 +153,18 @@
             <legend>Herramientas</legend>
             <div class="actions">
                 <button type="button" aria-pressed="@(_measuring ? "true" : "false")" @onclick="ToggleMeasuringAsync"
-                        disabled="@(!_ready || _current?.MicronsPerPixel is null || _practice is not null)">Regla</button>
+                        disabled="@(!CanMove || _current?.MicronsPerPixel is null || _practice is not null)">Regla</button>
                 <button type="button" aria-pressed="@(_eyepiece ? "true" : "false")"
                         @onclick="@(() => _eyepiece = !_eyepiece)">Vista de ocular</button>
-                <button type="button" @onclick="ShowWholeFieldAsync" disabled="@(!_ready)">Campo completo</button>
+                <button type="button" @onclick="ShowWholeFieldAsync" disabled="@(!CanMove)">Campo completo</button>
                 @if (_canGoFullscreen)
                 {
                     <button type="button" @onclick="ToggleFullscreenAsync">Pantalla completa</button>
                 }
-                <button type="button" @onclick="CopyLinkAsync" disabled="@(!_ready)">@(_copied ?? "Copiar enlace a esta vista")</button>
+                @if (ClassPanel is null)
+                {
+                    <button type="button" @onclick="CopyLinkAsync" disabled="@(!_ready)">@(_copied ?? "Copiar enlace a esta vista")</button>
+                }
             </div>
             @if (_measuring)
             {
@@ -174,10 +181,27 @@
 @code {
     [Parameter, EditorRequired] public ViewerSlide Slide { get; set; } = null!;
 
+    /// <summary>Where to start looking. By default, where the page's address says.</summary>
+    [Parameter] public ViewLink? Start { get; set; }
+
+    /// <summary>Controls of a live class. The address is left alone during one.</summary>
+    [Parameter] public RenderFragment? ClassPanel { get; set; }
+
+    /// <summary>Someone else's view, to be reproduced here. Meanwhile the image can't be moved by hand.</summary>
+    [Parameter] public ClassView? Follow { get; set; }
+
+    /// <summary>Told about every change in what is being looked at. Not an EventCallback: it changes up to
+    /// sixty times per second, and the parent has nothing to render.</summary>
+    [Parameter] public Func<ClassView, Task>? OnShow { get; set; }
+
     private ElementReference _root, _stage;
     private IJSObjectReference? _module, _viewer;
     private DotNetObjectReference<MicroscopeViewer>? _self;
     private bool _disposed;
+
+    private ViewerSlide? _onStage;
+    private ClassView? _followed, _shown;
+    private bool _locked, _applying;
 
     private Revolver _revolver = new([]);
     private ViewerImage? _current;
@@ -201,6 +225,8 @@
     private bool _canGoFullscreen;
     private string? _copied;
 
+    private bool CanMove => _ready && Follow is null;
+
     // Cerrar el diafragma (hacia 0) da más contraste y menos luz.
     private string StageVariables => FormattableString.Invariant(
         $"--blur:{_focus.Blur(_current?.Objective):0.##}px; --light:{_lamp / 100.0 * (0.8 + _diaphragm / 250.0):0.###}; --contrast:{1.35 - _diaphragm * 0.007:0.###}");
@@ -213,6 +239,8 @@
     {
         get
         {
+            if (Follow is not null)
+                return _current is null ? [] : _current.Marks.Where(m => Follow.ShowNames || Follow.Structure is { } label && m.Is(label));
             if (_practice is not null)
                 return _practice is { IsResolved: true, Current: { } question } && question.Image == _current ? question.Examples : [];
             if (_tour is not null)
@@ -228,11 +256,90 @@
         ? Length.Format(points.Start.DistanceTo(points.End) * scale)
         : "";
 
-    protected override void OnParametersSet() => _revolver = new Revolver(Slide.Images);
+    protected override async Task OnParametersSetAsync()
+    {
+        var changed = !ReferenceEquals(Slide, _onStage);
+        if (changed)
+        {
+            _onStage = Slide;
+            _revolver = new Revolver(Slide.Images);
+        }
+        if (!_ready) return;
+
+        if (changed)
+        {
+            _current = null;
+            _view = null;
+            _selected = null;
+            await PutToolsAwayAsync();
+            if (Follow is null) await OpenAsync(ViewLink.Default);
+        }
+        await FollowAsync();
+    }
+
+    private async Task PutToolsAwayAsync()
+    {
+        if (_measuring) await ToggleMeasuringAsync();
+        if (_tour is not null || _practice is not null) await ExitLessonAsync();
+    }
+
+    private async Task FollowAsync()
+    {
+        if (_locked != Follow is not null)
+        {
+            _locked = !_locked;
+            _followed = null;
+            if (_locked) await PutToolsAwayAsync();
+            await _viewer!.InvokeVoidAsync("setLocked", _locked);
+        }
+        if (_applying) return; // It will catch up when done.
+
+        _applying = true;
+        try
+        {
+            while (Follow is { } view && view != _followed)
+            {
+                _followed = view;
+                if ((_revolver.All.FirstOrDefault(i => i.Id == view.ImageId) ?? _revolver.Find(ViewLink.Default)) is not { } image) break;
+
+                var center = new Point(view.X * image.Width, view.Y * image.Height);
+                if (image != _current) await OpenAsync(image, center, view.Zoom);
+                else await _viewer!.InvokeVoidAsync("moveTo", center.X, center.Y, view.Zoom);
+                _selected = view.Structure is { } label ? image.Marks.FirstOrDefault(m => m.Is(label)) : null;
+            }
+        }
+        finally
+        {
+            _applying = false;
+        }
+    }
+
+    /// <summary>Tells the class what is on the stage, if it changed.</summary>
+    private void Show()
+    {
+        if (OnShow is null || _current is null || _view is not { Width: > 0, Height: > 0 }) return;
+
+        // A question's answer stays hidden from the class too, until it is resolved.
+        var structure = _practice is not null ? (_practice.IsResolved ? _practice.Current?.Label : null)
+            : _tour is not null ? _tour.Current.Annotation.Label
+            : _showMarks ? _selected?.Label : null;
+        var wholeField = Math.Min(_current.Width / _view.Width, _current.Height / _view.Height);
+        var view = new ClassView(Slide.Id, _current.Id,
+            Math.Clamp(_view.CenterX / _current.Width, 0, 1), Math.Clamp(_view.CenterY / _current.Height, 0, 1),
+            Math.Clamp(wholeField / _view.Scale, 0.01, ViewLink.MaxZoom),
+            structure, _showMarks && _practice is null && _tour is null);
+        if (view == _shown) return;
+        _shown = view;
+        _ = OnShow(view);
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
+        if (!firstRender)
+        {
+            Show();
+            return;
+        }
         try
         {
             _module = await JS.InvokeAsync<IJSObjectReference>("import", "./microscope/viewer.js");
@@ -254,7 +361,13 @@
         }
 
         _ready = true;
-        var link = ViewLink.Parse(Nav.Uri);
+        if (Follow is not null) await FollowAsync();
+        else await OpenAsync(Start ?? (ClassPanel is null ? ViewLink.Parse(Nav.Uri) : ViewLink.Default));
+        StateHasChanged();
+    }
+
+    private async Task OpenAsync(ViewLink link)
+    {
         if (_revolver.Find(link) is { } image)
         {
             // Si el enlace apuntaba a una imagen que ya no existe, su posición no significa nada en otra.
@@ -263,7 +376,10 @@
             if (!found) link = ViewLink.Default;
             await OpenAsync(image, new Point(link.X * image.Width, link.Y * image.Height), link.Zoom);
         }
-        StateHasChanged();
+        else
+        {
+            _message = "Esta lámina todavía no tiene imágenes.";
+        }
     }
 
     private async Task SelectAsync(ViewerImage image)
@@ -304,7 +420,7 @@
     {
         _copied = null;
         StateHasChanged();
-        return _current is null || _view is null ? null : _revolver.LinkTo(_current, _view.Center, zoom).ToQuery();
+        return ClassPanel is not null || _current is null || _view is null ? null : _revolver.LinkTo(_current, _view.Center, zoom).ToQuery();
     }
 
     [JSInvokable]
