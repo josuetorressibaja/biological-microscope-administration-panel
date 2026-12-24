@@ -20,6 +20,9 @@ The UI is in Spanish (it is built for UCR staff); the code and API are in Englis
 - CRUD for **groups → boxes → slides**, with search, box filter and server-side pagination.
 - Image upload per slide (max. 6) with drag-and-drop reordering.
 - **Microscopy metadata**: stain per slide; objective (4x, 10x, 40x, 100x) and calibration (µm/px) per image.
+- **Background image pipeline**: uploads return at once; a worker generates a thumbnail and a Deep
+  Zoom tile pyramid with libvips, and the panel shows each image's progress, with a retry if it fails.
+- **Image storage** on local disk or in a private S3-compatible bucket (Cloudflare R2, MinIO).
 - **Draft / published slides**, and an anonymous, cached **public API** that exposes only the
   published ones, for the virtual microscope.
 - **Authentication and roles**: JWT bearer tokens issued by ASP.NET Core Identity. *Admins* can
@@ -35,9 +38,10 @@ The UI is in Spanish (it is built for UCR staff); the code and API are in Englis
 | Layer | Technology |
 |---|---|
 | Backend | ASP.NET Core 9 Minimal APIs, EF Core 9, Npgsql, ASP.NET Core Identity, JWT |
+| Images | NetVips (libvips), `BackgroundService` + Channels, AWS SDK for S3 / Cloudflare R2 |
 | Frontend | Blazor WebAssembly, MudBlazor |
 | Database | PostgreSQL 17 |
-| Tests | xUnit, Moq, EF Core SQLite in-memory, WebApplicationFactory + Testcontainers (400+ tests) |
+| Tests | xUnit, Moq, EF Core SQLite in-memory, WebApplicationFactory + Testcontainers (nearly 500 tests) |
 | Delivery | Docker, GitHub Actions, Render, Electron |
 
 ## Architecture
@@ -50,7 +54,7 @@ Backend.Api                  → host: config, middleware, migrations, static SP
 Backend.Presentation         → Minimal API endpoints, handlers, DTOs, mappers
 Backend.Application          → use-case services
 Backend.Domain               → entities, value objects, repository interfaces, domain exceptions
-Backend.Infrastructure       → EF Core DbContext, repositories, file storage, Identity + JWT
+Backend.Infrastructure       → EF Core DbContext, repositories, file storage, image worker, Identity + JWT
 Backend.DependencyInjection  → wires all layers together
 
 Frontend                     → Blazor WASM host
@@ -71,6 +75,13 @@ Highlights:
   viewer can't use. Login is rate limited (10/min per IP) and accounts lock after 5 failed attempts.
 - **The public API uses Output Caching** (`/api/public/collection`, `/api/public/slides/{id}`).
   Any catalog write evicts the cache by tag, so publishing or editing a slide shows up right away.
+- **The image queue is the database.** A channel only wakes the worker, so an upload interrupted by a
+  restart resumes on the next start, and an image that keeps crashing it is given up after 3 attempts.
+- **Deletes never orphan files.** Deleting an image, slide, box or group records its files for removal
+  in the same transaction (outbox pattern); the worker then clears them from storage.
+- **Files are served by the API** under `/media/{id}/...`, so drafts stay private: thumbnails and tiles
+  of published slides are public and cacheable by a CDN for one hour, and everything else needs a
+  short-lived media token that only works for images.
 - The API is served under **`/api`**, so the SPA owns every other route and deep links / page
   reloads work when both are hosted from the same origin.
 
@@ -113,7 +124,8 @@ dotnet test
 - **Unit tests** (`*.Tests.Unit`): domain rules, services, handlers, repositories on in-memory SQLite.
 - **Integration tests** (`Backend.Api.Tests.Integration`): boot the whole API with
   `WebApplicationFactory` against a throwaway PostgreSQL 17 container (Testcontainers), and test it
-  over HTTP: authentication, the role matrix, catalog CRUD, cascades, the public API and its cache, and image upload/serving/deletion.
+  over HTTP: authentication, the role matrix, catalog CRUD, cascades, the public API and its cache, and the image
+  pipeline from upload to cleanup, both on local disk and on an S3 bucket (MinIO container).
   They need Docker running.
 
 ### Desktop (Windows)
@@ -134,6 +146,7 @@ values of the `Auth__Admin__Email` / `Auth__Admin__Password` environment variabl
 | `SeedDemoData` | `true` loads a sample collection when the database is empty |
 | `DisableHttpsRedirect` | `true` when TLS is terminated by a proxy or not used (Docker, Electron) |
 | `Jwt__Key` | Token signing key, at least 32 bytes. If unset a random key is used and sessions end on restart |
+| `Storage__S3__ServiceUrl`, `Storage__S3__Bucket`, `Storage__S3__AccessKey`, `Storage__S3__SecretKey` | S3-compatible bucket for images. Set all four, or none to use the local disk (`wwwroot/uploads`) |
 | `Auth__Admin__Email`, `Auth__Admin__Password` | Admin account created on startup if it doesn't exist |
 | `Auth__DemoViewer__Email`, `Auth__DemoViewer__Password` | Read-only account; enables the *Entrar como visitante* button |
 | `ApiBaseUrl` (frontend) | API origin; empty means "same origin as the SPA" |
@@ -146,8 +159,11 @@ database (e.g. [Neon](https://neon.tech) free tier or Render Postgres) and set
 Render asks for the admin email and password when the blueprint is created, and generates the
 JWT key and the demo viewer's password itself.
 
-Uploaded images are stored on the container's disk. On hosts without a persistent disk (like
-Render's free plan) they are lost on redeploy; the catalog data in PostgreSQL is not.
+Without a bucket, images are stored on the container's disk. On hosts without a persistent disk (like
+Render's free plan) they are lost on redeploy; the catalog data in PostgreSQL is not. To keep them,
+create a [Cloudflare R2](https://developers.cloudflare.com/r2/) bucket (it can stay private), an API
+token with *Object Read & Write* on it, and set the `Storage__S3__*` variables. The service URL is
+`https://<ACCOUNT_ID>.r2.cloudflarestorage.com`.
 
 ## Team
 

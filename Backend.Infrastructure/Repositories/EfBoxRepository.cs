@@ -35,7 +35,9 @@ internal sealed class EfBoxRepository(AppDbContext context) : IBoxRepository
 
     public async Task DeleteAsync(int id)
     {
-        var deleted = await context.Boxes.Where(b => b.Id == id).ExecuteDeleteAsync();
+        var deleted = await context.DeleteWithFilesAsync(
+            context.Boxes.Where(b => b.Id == id),
+            context.Images.Where(i => i.Slide.BoxId == id));
         if (deleted == 0) throw new NotFoundException($"Box {id} not found.");
     }
 }

@@ -55,6 +55,24 @@ internal sealed class ImageConfiguration : IEntityTypeConfiguration<Image>
                 vo => vo.Value,
                 d => MicronsPerPixel.Create(d)));
 
+        builder.Property(i => i.Status)
+            .HasColumnName("estado")
+            .HasMaxLength(20)
+            .IsRequired()
+            .HasConversion<string>();
+
+        builder.Property(i => i.ProcessingError)
+            .HasColumnName("error_procesamiento")
+            .HasMaxLength(20)
+            .HasConversion<string>();
+
+        builder.Property(i => i.ProcessingAttempts)
+            .HasColumnName("intentos_procesamiento")
+            .IsRequired();
+
+        builder.Property(i => i.Width).HasColumnName("ancho");
+        builder.Property(i => i.Height).HasColumnName("alto");
+
         builder.Property(i => i.UploadedAt)
             .HasColumnName("fecha_carga")
             .IsRequired();
@@ -70,5 +88,6 @@ internal sealed class ImageConfiguration : IEntityTypeConfiguration<Image>
         });
 
         builder.HasIndex(i => i.SlideId);
+        builder.HasIndex(i => i.Status);
     }
 }

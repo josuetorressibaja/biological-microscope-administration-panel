@@ -18,6 +18,8 @@ public static class ImageEndpoints
             .RequireAuthorization(AuthPolicies.CanEdit);
         builder.MapPut("/images/{id}/calibration", UpdateImageCalibrationHandler.HandleAsync)
             .RequireAuthorization(AuthPolicies.CanEdit);
+        builder.MapPost("/images/{id}/reprocess", ReprocessImageHandler.HandleAsync)
+            .RequireAuthorization(AuthPolicies.CanEdit);
         builder.MapDelete("/images/{id}", DeleteImageHandler.HandleAsync)
             .RequireAuthorization(AuthPolicies.CanEdit);
         return builder;

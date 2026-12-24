@@ -30,7 +30,9 @@ internal sealed class EfGroupRepository(AppDbContext context) : IGroupRepository
 
     public async Task DeleteAsync(int id)
     {
-        var deleted = await context.Groups.Where(g => g.Id == id).ExecuteDeleteAsync();
+        var deleted = await context.DeleteWithFilesAsync(
+            context.Groups.Where(g => g.Id == id),
+            context.Images.Where(i => i.Slide.Box.GroupId == id));
         if (deleted == 0) throw new NotFoundException($"Group {id} not found.");
     }
 }

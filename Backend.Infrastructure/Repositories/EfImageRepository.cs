@@ -16,7 +16,7 @@ internal sealed class EfImageRepository(AppDbContext context) : IImageRepository
     }
 
     public Task<Image?> ReadAsync(int id) =>
-        context.Images.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id);
+        context.Images.AsNoTracking().Include(i => i.Slide).FirstOrDefaultAsync(i => i.Id == id);
 
     public Task<List<Image>> ListBySlideAsync(int slideId) =>
         context.Images.AsNoTracking()
@@ -36,9 +36,42 @@ internal sealed class EfImageRepository(AppDbContext context) : IImageRepository
         return tracked;
     }
 
+    public async Task<Image?> TakeNextToProcessAsync()
+    {
+        var id = await context.Images
+            .Where(i => i.Status == ImageStatus.Processing)
+            .OrderBy(i => i.Id)
+            .Select(i => (int?)i.Id)
+            .FirstOrDefaultAsync();
+        if (id is null) return null;
+
+        await context.Images.Where(i => i.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(i => i.ProcessingAttempts, i => i.ProcessingAttempts + 1));
+        return await ReadAsync(id.Value);
+    }
+
+    public async Task<bool> SetReadyAsync(int id, int width, int height) =>
+        await context.Images.Where(i => i.Id == id).ExecuteUpdateAsync(s => s
+            .SetProperty(i => i.Status, ImageStatus.Ready)
+            .SetProperty(i => i.ProcessingError, (ImageProcessingError?)null)
+            .SetProperty(i => i.Width, width)
+            .SetProperty(i => i.Height, height)) > 0;
+
+    public async Task<bool> SetFailedAsync(int id, ImageProcessingError error) =>
+        await context.Images.Where(i => i.Id == id).ExecuteUpdateAsync(s => s
+            .SetProperty(i => i.Status, ImageStatus.Failed)
+            .SetProperty(i => i.ProcessingError, error)) > 0;
+
+    public async Task<bool> RequeueAsync(int id) =>
+        await context.Images.Where(i => i.Id == id && i.Status == ImageStatus.Failed).ExecuteUpdateAsync(s => s
+            .SetProperty(i => i.Status, ImageStatus.Processing)
+            .SetProperty(i => i.ProcessingError, (ImageProcessingError?)null)
+            .SetProperty(i => i.ProcessingAttempts, 0)) > 0;
+
     public async Task DeleteAsync(int id)
     {
-        var deleted = await context.Images.Where(i => i.Id == id).ExecuteDeleteAsync();
+        var target = context.Images.Where(i => i.Id == id);
+        var deleted = await context.DeleteWithFilesAsync(target, target);
         if (deleted == 0) throw new NotFoundException($"Image {id} not found.");
     }
 }

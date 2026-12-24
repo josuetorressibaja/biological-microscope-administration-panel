@@ -10,7 +10,7 @@ namespace UCR.EB.BioMicroscopeAdmin.Backend.Api.Tests.Integration.Infrastructure
 /// Runs the real API (all middleware, EF Core migrations, Identity, JWT) against a throwaway
 /// PostgreSQL container. Shared by every test in the "api" collection.
 /// </summary>
-public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string AdminEmail = "admin@it.local";
     public const string AdminPassword = "Admin1234";
@@ -39,7 +39,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Auth:LoginAttemptsPerMinute", "1000");
     }
 
-    public async Task InitializeAsync()
+    /// <summary>Uploads go to the local disk by default.</summary>
+    public virtual async Task InitializeAsync()
     {
         await _database.StartAsync();
         using var client = CreateClient();
@@ -47,10 +48,21 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         ViewerToken = await LoginAsync(client, ViewerEmail, ViewerPassword);
     }
 
-    async Task IAsyncLifetime.DisposeAsync()
+    Task IAsyncLifetime.DisposeAsync() => DisposeAllAsync();
+
+    protected virtual async Task DisposeAllAsync()
     {
         await DisposeAsync();
         await _database.DisposeAsync();
+    }
+
+    /// <summary>Files in storage that belong to the upload with the given name: original, thumbnail and tiles.</summary>
+    public virtual Task<int> CountStoredFilesAsync(string name)
+    {
+        var uploads = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads");
+        return Task.FromResult(Directory.Exists(uploads)
+            ? Directory.GetFiles(uploads, "*", SearchOption.AllDirectories).Count(path => path.Contains(name))
+            : 0);
     }
 
     public HttpClient CreateClient(string? token)

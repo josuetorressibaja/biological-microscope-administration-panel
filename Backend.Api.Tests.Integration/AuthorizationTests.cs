@@ -20,6 +20,7 @@ public class AuthorizationTests(ApiFactory api)
         { "PUT", "/api/slides/{slide}" },
         { "DELETE", "/api/slides/{slide}" },
         { "POST", "/api/slides/{slide}/images" },
+        { "POST", "/api/images/1/reprocess" },
     };
 
     [Theory]

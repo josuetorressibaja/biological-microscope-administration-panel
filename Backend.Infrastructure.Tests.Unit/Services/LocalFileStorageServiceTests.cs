@@ -1,5 +1,5 @@
 using System.Text;
-using UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Services;
+using UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Services.Storage;
 
 namespace UCR.EB.BioMicroscopeAdmin.Backend.Infrastructure.Tests.Unit.Services;
 
@@ -83,6 +83,41 @@ public class LocalFileStorageServiceTests
 
         // Assert
         Assert.False(File.Exists(ToFullPath(fileUrl)));
+    }
+
+    [Fact]
+    public async Task SaveAsync_VeryLongFileName_KeepsTheExtension()
+    {
+        // Arrange
+        var service = new LocalFileStorageService();
+
+        // Act
+        var fileUrl = await service.SaveAsync(ContentStream(), new string('ñ', 250) + ".jpg");
+        await service.DeleteAsync(fileUrl);
+
+        // Assert
+        Assert.EndsWith(".jpg", fileUrl);
+        Assert.True(fileUrl.Length < 200);
+    }
+
+    [Fact]
+    public async Task DerivedFiles_AreReadBack_AndDeletedWithTheOriginal()
+    {
+        // Arrange
+        var service = new LocalFileStorageService();
+        var fileUrl = await service.SaveAsync(ContentStream(), "sample.jpg");
+        await service.SaveDerivedAsync(fileUrl, "tiles_files/0/0_0.jpg", ContentStream());
+
+        // Act
+        string derived;
+        using (var reader = new StreamReader((await service.OpenAsync(fileUrl, "tiles_files/0/0_0.jpg"))!))
+            derived = await reader.ReadToEndAsync();
+        await service.DeleteAsync(fileUrl);
+
+        // Assert
+        Assert.Equal(FileContent, derived);
+        Assert.Null(await service.OpenAsync(fileUrl));
+        Assert.Null(await service.OpenAsync(fileUrl, "tiles_files/0/0_0.jpg"));
     }
 
     [Fact]

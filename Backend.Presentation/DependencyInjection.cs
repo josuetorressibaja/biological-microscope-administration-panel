@@ -4,8 +4,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using UCR.EB.BioMicroscopeAdmin.Backend.Application.Services;
 using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Caching;
 using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Endpoints;
+using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Processing;
 using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Security;
 
 namespace UCR.EB.BioMicroscopeAdmin.Backend.Presentation;
@@ -18,6 +20,7 @@ public static class DependencyInjection
     {
         services.AddAuthorization(AuthPolicies.Configure);
         services.AddOutputCache(PublicCollectionCache.Configure);
+        services.AddSingleton<IPublicCollectionCache, PublicCollectionCache>();
 
         // Slows down password guessing: by default at most 10 login attempts per minute per
         // client IP (Auth:LoginAttemptsPerMinute).
@@ -45,8 +48,11 @@ public static class DependencyInjection
         var api = builder.MapGroup("/api").RequireAuthorization(AuthPolicies.CanRead);
         api.MapAuthEndpoints();
 
-        // Cualquier escritura en el catálogo invalida la caché de la API pública.
-        var catalog = api.MapGroup("").AddEndpointFilter<InvalidatePublicCollectionFilter>();
+        // Cualquier escritura en el catálogo invalida la caché de la API pública y despierta al
+        // worker de imágenes (hay algo que procesar o archivos que borrar).
+        var catalog = api.MapGroup("")
+            .AddEndpointFilter<InvalidatePublicCollectionFilter>()
+            .AddEndpointFilter<WakeImageWorkerFilter>();
         catalog.MapGroupEndpoints();
         catalog.MapBoxEndpoints();
         catalog.MapSlideEndpoints();
@@ -54,6 +60,7 @@ public static class DependencyInjection
 
         // Lo que consume el microscopio virtual: anónimo, de solo lectura y solo láminas publicadas.
         builder.MapGroup("/api/public").AllowAnonymous().MapPublicEndpoints();
+        builder.MapMediaEndpoints();
         return builder;
     }
 }

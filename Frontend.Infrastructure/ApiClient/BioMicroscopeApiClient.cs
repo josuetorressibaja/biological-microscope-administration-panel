@@ -122,6 +122,12 @@ internal sealed class BioMicroscopeApiClient(HttpClient http)
     public async Task<ImageResponse> UpdateImageCalibrationAsync(int id, UpdateImageCalibrationRequest body) =>
         await ReadCreatedAsync<ImageResponse>(await http.PutAsJsonAsync($"api/images/{id}/calibration", body));
 
+    public async Task ReprocessImageAsync(int id) =>
+        (await http.PostAsync($"api/images/{id}/reprocess", null)).EnsureSuccessStatusCode();
+
+    public async Task<MediaTokenResponse> CreateMediaTokenAsync() =>
+        await ReadCreatedAsync<MediaTokenResponse>(await http.PostAsync("api/media-token", null));
+
     public async Task DeleteImageAsync(int id) =>
         (await http.DeleteAsync($"api/images/{id}")).EnsureSuccessStatusCode();
 }

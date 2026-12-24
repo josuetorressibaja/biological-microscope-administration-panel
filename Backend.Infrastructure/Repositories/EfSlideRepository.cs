@@ -82,7 +82,9 @@ internal sealed class EfSlideRepository(AppDbContext context) : ISlideRepository
 
     public async Task DeleteAsync(int id)
     {
-        var deleted = await context.Slides.Where(s => s.Id == id).ExecuteDeleteAsync();
+        var deleted = await context.DeleteWithFilesAsync(
+            context.Slides.Where(s => s.Id == id),
+            context.Images.Where(i => i.SlideId == id));
         if (deleted == 0) throw new NotFoundException($"Slide {id} not found.");
     }
 }

@@ -10,9 +10,12 @@ public static class ImageMapper
 {
     /// <summary>Converts an <see cref="Image"/> entity to an <see cref="ImageResponse"/>.</summary>
     public static ImageResponse ToResponse(Image image) =>
-        new(image.Id, image.FileUrl.Value, image.FileName.Value,
+        new(image.Id, MediaRoutes.UrlOf(image.Id, MediaRoutes.Original), image.FileName.Value,
             image.Order.Value, image.UploadedAt, image.SlideId,
-            image.Objective?.Value, image.MicronsPerPixel?.Value);
+            image.Objective?.Value, image.MicronsPerPixel?.Value,
+            image.Status.ToString(), image.ProcessingError?.ToString(),
+            image.Status == ImageStatus.Ready ? MediaRoutes.UrlOf(image.Id, MediaRoutes.Thumbnail) : null,
+            image.Width, image.Height);
 
     /// <summary>
     /// Validates the optional objective and calibration of an image, adding any problem to
