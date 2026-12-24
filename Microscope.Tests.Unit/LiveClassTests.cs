@@ -76,6 +76,7 @@ public class LiveClassTests : BunitContext
     {
         var module = JSInterop.SetupModule("./microscope/viewer.js");
         module.Setup<bool>("canGoFullscreen").SetResult(true);
+        module.SetupVoid("reportOpened", _ => true).SetVoidResult();
         _viewer = module.SetupModule("create", _ => true);
         _viewer.Setup<bool>("open", _ => true).SetResult(true);
         foreach (var name in new[] { "setTapping", "setLocked", "moveTo", "focusOn", "dispose" })

@@ -62,6 +62,10 @@ internal sealed class EfImageRepository(AppDbContext context) : IImageRepository
             .SetProperty(i => i.Status, ImageStatus.Failed)
             .SetProperty(i => i.ProcessingError, error)) > 0;
 
+    public async Task<bool> SetFirstViewedAsync(int id, DateTime viewedAt) =>
+        await context.Images.Where(i => i.Id == id && i.FirstViewedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(i => i.FirstViewedAt, viewedAt)) > 0;
+
     public async Task<bool> RequeueAsync(int id) =>
         await context.Images.Where(i => i.Id == id && i.Status == ImageStatus.Failed).ExecuteUpdateAsync(s => s
             .SetProperty(i => i.Status, ImageStatus.Processing)

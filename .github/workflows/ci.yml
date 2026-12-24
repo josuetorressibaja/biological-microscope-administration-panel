@@ -46,7 +46,7 @@ jobs:
           path: TestResults
 
   docker:
-    name: Docker image builds
+    name: Docker image builds and starts
     runs-on: ubuntu-latest
     needs: test
     steps:
@@ -55,6 +55,19 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: .
-          push: false
+          load: true
+          tags: ci-app
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Hay errores que solo aparecen en la versión publicada, por ejemplo en los archivos estáticos.
+      - name: Start it
+        run: |
+          docker compose -p ci up -d --no-build
+          for path in health "" acerca admin/ api/public/collection; do
+            curl -sS --fail --retry 30 --retry-delay 2 --retry-all-errors -o /dev/null "http://localhost:8080/$path"
+          done
+
+      - name: Show logs
+        if: failure()
+        run: docker compose -p ci logs app

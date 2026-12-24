@@ -4,6 +4,9 @@
     <TargetFramework>net9.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- Images go here and not in Microscope.Client: on publish, files of a WebAssembly project that can't be
+         compressed are listed twice, and the application refuses to start. -->
+    <StaticWebAssetBasePath>acerca</StaticWebAssetBasePath>
   </PropertyGroup>
 
   <ItemGroup>

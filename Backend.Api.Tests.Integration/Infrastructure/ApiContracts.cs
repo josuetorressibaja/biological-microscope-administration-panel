@@ -26,3 +26,8 @@ public record AnnotationResponse(int Id, string Label, string? Description, doub
 public record StartClassResponse(string Code, string HostKey);
 public record ClassView(int SlideId, int? ImageId, double X, double Y, double Zoom, string? Structure, bool ShowNames);
 public record ClassState(long Version, ClassView View, bool HostIsPresent, int Students, bool HasEnded);
+
+public record UsageReport(List<DailyOpenings> Daily, List<ObjectiveUse> Objectives, List<SlideUse> Slides);
+public record DailyOpenings(DateOnly Date, int Openings);
+public record ObjectiveUse(int Objective, int ImagesOpened);
+public record SlideUse(int Id, string Code, string Name, bool IsPublished, int Openings, int LiveClasses);

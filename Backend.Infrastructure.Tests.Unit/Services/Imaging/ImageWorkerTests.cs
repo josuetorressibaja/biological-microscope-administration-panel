@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using UCR.EB.BioMicroscopeAdmin.Backend.Application.Diagnostics;
 using UCR.EB.BioMicroscopeAdmin.Backend.Application.Services;
 using UCR.EB.BioMicroscopeAdmin.Backend.Domain.Entities;
 using UCR.EB.BioMicroscopeAdmin.Backend.Domain.Repositories;
@@ -101,5 +103,30 @@ public class ImageWorkerTests
 
         _storage.Verify(s => s.DeleteAsync("/uploads/good"), Times.Once);
         _deletions.Verify(d => d.CompleteAsync(It.IsAny<int>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(true, ActivityStatusCode.Unset)]
+    [InlineData(false, ActivityStatusCode.Error)]
+    public async Task Processing_JoinsTheTraceOfTheUpload(bool fileExists, ActivityStatusCode expected)
+    {
+        if (fileExists) StoreOriginal();
+        _images.Setup(i => i.SetReadyAsync(7, 30, 20)).ReturnsAsync(true);
+        var upload = new ActivityContext(ActivityTraceId.CreateRandom(), ActivitySpanId.CreateRandom(), ActivityTraceFlags.Recorded);
+        var finished = new System.Collections.Concurrent.ConcurrentQueue<Activity>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == Telemetry.Name,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+            ActivityStopped = finished.Enqueue,
+        };
+        ActivitySource.AddActivityListener(listener);
+        var image = NewImage(attempts: 1);
+        image.TraceParent = $"00-{upload.TraceId}-{upload.SpanId}-01";
+
+        await RunAsync(image);
+
+        var step = Assert.Single(finished, a => a.TraceId == upload.TraceId);
+        Assert.Equal((upload.SpanId, "process image", expected), (step.ParentSpanId, step.OperationName, step.Status));
     }
 }

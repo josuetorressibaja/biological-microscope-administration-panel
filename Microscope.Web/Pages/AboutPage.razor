@@ -1,0 +1,84 @@
+@page "/acerca"
+
+<PageTitle>Acerca del proyecto · Microscopio Virtual</PageTitle>
+<HeadContent>
+    <meta name="description" content="Cómo está hecho el Microscopio Virtual: ASP.NET Core, Blazor, SignalR y PostgreSQL en una sola aplicación." />
+</HeadContent>
+
+<section class="intro">
+    <h1>Un microscopio para quien no tiene uno cerca</h1>
+    <p>
+        El laboratorio publica sus láminas desde un panel, y cualquiera las estudia desde el navegador: cambia de objetivo,
+        enfoca, mide y practica. Está hecho con .NET de punta a punta.
+    </p>
+    <p class="about-links">
+        <a class="button" href="">Ver la colección</a>
+        <a href="admin/" data-enhance-nav="false">Entrar al panel como visitante</a>
+        <a href="swagger" data-enhance-nav="false">Probar la API</a>
+        <a href="https://github.com/josuetorressibaja/biological-microscope-administration-panel">Leer el código</a>
+    </p>
+</section>
+
+<section class="about">
+    <h2>Una clase en vivo</h2>
+    <p>
+        Quien guía la clase mueve la lámina y los estudiantes ven lo mismo en su pantalla, sin tener una cuenta. Para
+        probarla, entre al panel como visitante, abra una lámina publicada y elija "Iniciar clase".
+    </p>
+    <picture>
+        <source media="(prefers-reduced-motion: reduce)" srcset="acerca/live-class-still.webp" />
+        <img src="acerca/live-class.webp" width="954" height="476" loading="lazy"
+             alt="A la izquierda, el microscopio de quien guía la clase recorre las estructuras de una Spirogyra; a la derecha, un celular muestra lo mismo." />
+    </picture>
+</section>
+
+<section class="about">
+    <h2>Cómo está armado</h2>
+    <p>Todo corre como una sola aplicación, así que cabe en un servidor pequeño y no hay que coordinar versiones.</p>
+    <div class="layers">
+        <div>
+            <h3>En el navegador</h3>
+            <ul>
+                <li><strong>Microscopio.</strong> Blazor WebAssembly; la óptica y las lecciones son C#.</li>
+                <li><strong>Panel del laboratorio.</strong> Blazor WebAssembly con MudBlazor.</li>
+            </ul>
+        </div>
+        <span class="layer-arrow" aria-hidden="true"></span>
+        <div>
+            <h3>En el servidor: ASP.NET Core</h3>
+            <ul>
+                <li><strong>Páginas públicas</strong> generadas en el servidor.</li>
+                <li><strong>API REST</strong> con usuarios, roles y caché.</li>
+                <li><strong>Clases en vivo</strong> con SignalR.</li>
+                <li><strong>Procesamiento de imágenes</strong> en segundo plano.</li>
+            </ul>
+        </div>
+        <span class="layer-arrow" aria-hidden="true"></span>
+        <div>
+            <h3>Los datos</h3>
+            <ul>
+                <li><strong>PostgreSQL</strong> guarda la colección, los usuarios y los totales de uso.</li>
+                <li><strong>Cloudflare R2</strong>, o el disco local, guarda las imágenes.</li>
+            </ul>
+        </div>
+    </div>
+</section>
+
+<section class="about">
+    <h2>El recorrido de una imagen</h2>
+    <ol>
+        <li>El laboratorio la sube desde el panel, que responde de inmediato.</li>
+        <li>El servidor la corta en pedazos pequeños a varios tamaños, para poder acercarse sin descargarla entera.</li>
+        <li>Al publicar la lámina aparece en el microscopio, y el panel muestra cuánto se usa.</li>
+    </ol>
+    <p>Los tres pasos quedan en una misma traza de OpenTelemetry, aunque pasen días entre uno y otro.</p>
+</section>
+
+<section class="about">
+    <h2>De dónde viene</h2>
+    <p>
+        Empezó como un proyecto en equipo de un curso de la Universidad de Costa Rica: el panel para administrar una
+        colección de láminas. El microscopio, las clases y el resto son la continuación. No es un sitio oficial de la
+        Universidad, y las imágenes de ejemplo son dibujos a escala, no fotografías.
+    </p>
+</section>

@@ -150,6 +150,16 @@ export async function create(stage, component) {
     };
 }
 
+// Counts the image as opened. No one waits for the answer, and it survives leaving the page.
+export function reportOpened(imageId, isFirst) {
+    fetch('api/public/usage', {
+        method: 'POST',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageId, isFirst }),
+    }).catch(() => {});
+}
+
 export const canGoFullscreen = () => document.fullscreenEnabled === true;
 
 export const toggleFullscreen = element =>

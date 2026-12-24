@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using UCR.EB.BioMicroscopeAdmin.Backend.Application.Services;
 using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Caching;
 using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Endpoints;
+using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Handlers.Usage;
 using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Hubs;
 using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Processing;
 using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Security;
@@ -50,6 +51,7 @@ public static class DependencyInjection
         var api = builder.MapGroup("/api").RequireAuthorization(AuthPolicies.CanRead);
         api.MapAuthEndpoints();
         api.MapLiveClassEndpoints();
+        api.MapGet("/usage", GetUsageHandler.HandleAsync);
 
         // Cualquier escritura en el catálogo invalida la caché de la API pública y despierta al
         // worker de imágenes (hay algo que procesar o archivos que borrar).
@@ -61,7 +63,7 @@ public static class DependencyInjection
         catalog.MapSlideEndpoints();
         catalog.MapImageEndpoints();
 
-        // Lo que consume el microscopio virtual: anónimo, de solo lectura y solo láminas publicadas.
+        // Lo que consume el microscopio virtual: anónimo y solo láminas publicadas.
         builder.MapGroup("/api/public").AllowAnonymous().MapPublicEndpoints();
         builder.MapMediaEndpoints();
         builder.MapHub<LiveClassHub>(LiveClassHub.Path);

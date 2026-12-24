@@ -13,6 +13,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Slide> Slides => Set<Slide>();
     public DbSet<Image> Images => Set<Image>();
     public DbSet<Annotation> Annotations => Set<Annotation>();
+    public DbSet<SlideUsage> SlideUsages => Set<SlideUsage>();
     public DbSet<PendingFileDeletion> PendingFileDeletions => Set<PendingFileDeletion>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

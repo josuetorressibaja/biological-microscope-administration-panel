@@ -73,6 +73,11 @@ internal sealed class ImageConfiguration : IEntityTypeConfiguration<Image>
         builder.Property(i => i.Width).HasColumnName("ancho");
         builder.Property(i => i.Height).HasColumnName("alto");
 
+        builder.Property(i => i.FirstViewedAt).HasColumnName("primera_vista");
+        builder.Property(i => i.TraceParent)
+            .HasColumnName("traza")
+            .HasMaxLength(55);
+
         builder.Property(i => i.UploadedAt)
             .HasColumnName("fecha_carga")
             .IsRequired();

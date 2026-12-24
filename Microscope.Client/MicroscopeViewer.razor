@@ -202,6 +202,7 @@
     private ViewerSlide? _onStage;
     private ClassView? _followed, _shown;
     private bool _locked, _applying;
+    private bool _wasOpened;
 
     private Revolver _revolver = new([]);
     private ViewerImage? _current;
@@ -262,6 +263,7 @@
         if (changed)
         {
             _onStage = Slide;
+            _wasOpened = false;
             _revolver = new Revolver(Slide.Images);
         }
         if (!_ready) return;
@@ -397,6 +399,7 @@
 
     private async Task OpenAsync(ViewerImage image, Point center, double zoom)
     {
+        var isAnother = image != _current;
         _current = image;
         _view = null;
         _start = _end = _hover = null;
@@ -404,7 +407,15 @@
         _selected = null;
         if (image.MicronsPerPixel is null && _measuring) await ToggleMeasuringAsync();
         if (!await _viewer!.InvokeAsync<bool>("open", image.TilesUrl, center.X, center.Y, zoom))
+        {
             _message = "No se pudo cargar esta imagen. Pruebe con otro objetivo o recargue la página.";
+        }
+        else if (isAnother && image == _current)
+        {
+            var isFirst = !_wasOpened;
+            _wasOpened = true;
+            await _module!.InvokeVoidAsync("reportOpened", image.Id, isFirst);
+        }
     }
 
     [JSInvokable]
