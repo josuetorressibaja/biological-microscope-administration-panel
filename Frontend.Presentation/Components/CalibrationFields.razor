@@ -1,0 +1,19 @@
+@* Objetivo y calibración de una imagen. Ambos son opcionales: vacío significa "sin definir". *@
+<MudSelect T="int?" Value="Objective" ValueChanged="ObjectiveChanged" Label="Objetivo"
+           Clearable="true" Variant="Variant.Outlined">
+    @foreach (var magnification in ImageDto.Objectives)
+    {
+        <MudSelectItem T="int?" Value="magnification">@(magnification)x</MudSelectItem>
+    }
+</MudSelect>
+<MudNumericField T="decimal?" Value="MicronsPerPixel" ValueChanged="MicronsPerPixelChanged"
+                 Label="Micras por píxel (µm/px)" Min="0.001m" Max="100m" Step="0.01m" Format="0.#####"
+                 Clearable="true" Class="mt-2" Variant="Variant.Outlined"
+                 HelperText="Se usa para medir y mostrar la barra de escala. Déjelo vacío si no lo conoce." />
+
+@code {
+    [Parameter] public int? Objective { get; set; }
+    [Parameter] public EventCallback<int?> ObjectiveChanged { get; set; }
+    [Parameter] public decimal? MicronsPerPixel { get; set; }
+    [Parameter] public EventCallback<decimal?> MicronsPerPixelChanged { get; set; }
+}

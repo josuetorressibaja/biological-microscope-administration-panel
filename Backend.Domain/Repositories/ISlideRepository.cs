@@ -20,7 +20,16 @@ public interface ISlideRepository
     /// </summary>
     Task<(List<Slide> Items, int TotalCount)> SearchAsync(string? search, int? boxId, int page, int pageSize);
 
-    /// <summary>Updates the description, observations, and images of an existing slide.</summary>
+    /// <summary>Returns every published slide, including its images, box and group.</summary>
+    Task<List<Slide>> ListPublishedAsync();
+
+    /// <summary>
+    /// Returns the slide with the given id including its images, box and group, or null if it
+    /// does not exist or is not published.
+    /// </summary>
+    Task<Slide?> ReadPublishedAsync(int id);
+
+    /// <summary>Updates the description, observations, stain and publication state of an existing slide.</summary>
     Task<Slide> UpdateAsync(Slide slide);
 
     /// <summary>Deletes the slide with the given id.</summary>

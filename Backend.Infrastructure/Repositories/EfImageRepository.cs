@@ -26,10 +26,12 @@ internal sealed class EfImageRepository(AppDbContext context) : IImageRepository
 
     public async Task<Image> UpdateAsync(Image image)
     {
-        // Load a tracked instance and apply only Order (the sole mutable field).
+        // Load a tracked instance and apply only the mutable fields.
         var tracked = await context.Images.FindAsync(image.Id)
             ?? throw new NotFoundException($"Image {image.Id} not found.");
         tracked.Order = image.Order;
+        tracked.Objective = image.Objective;
+        tracked.MicronsPerPixel = image.MicronsPerPixel;
         await context.SaveChangesAsync();
         return tracked;
     }

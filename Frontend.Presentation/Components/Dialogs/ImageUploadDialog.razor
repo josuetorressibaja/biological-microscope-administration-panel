@@ -14,6 +14,7 @@
             {
                 <MudText Typo="Typo.body2">@_file.Name</MudText>
             }
+            <CalibrationFields @bind-Objective="_objective" @bind-MicronsPerPixel="_micronsPerPixel" />
         </MudStack>
     </DialogContent>
     <DialogActions>
@@ -28,16 +29,19 @@
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
 
     private IBrowserFile? _file;
+    private int? _objective;
+    private decimal? _micronsPerPixel;
 
     private void OnFileChanged(IBrowserFile? file) => _file = file;
 
     private void Submit()
     {
         if (_file is null) return;
-        MudDialog.Close(DialogResult.Ok(new ImageUploadResult(_file)));
+        MudDialog.Close(DialogResult.Ok(new ImageUploadResult(_file,
+            new UpdateImageCalibrationDto(_objective, _micronsPerPixel))));
     }
 
     private void Cancel() => MudDialog.Cancel();
 
-    public record ImageUploadResult(IBrowserFile File);
+    public record ImageUploadResult(IBrowserFile File, UpdateImageCalibrationDto Calibration);
 }

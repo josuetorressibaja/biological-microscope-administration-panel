@@ -55,6 +55,17 @@ internal sealed class EfSlideRepository(AppDbContext context) : ISlideRepository
         return (items, matched.Count);
     }
 
+    public Task<List<Slide>> ListPublishedAsync() => PublishedSlides().ToListAsync();
+
+    public Task<Slide?> ReadPublishedAsync(int id) =>
+        PublishedSlides().FirstOrDefaultAsync(s => s.Id == id);
+
+    private IQueryable<Slide> PublishedSlides() =>
+        context.Slides.AsNoTracking()
+            .Include(s => s.Images)
+            .Include(s => s.Box).ThenInclude(b => b.Group)
+            .Where(s => s.IsPublished);
+
     public async Task<Slide> UpdateAsync(Slide slide)
     {
         // Load a tracked instance and apply only the mutable fields to avoid
@@ -63,6 +74,8 @@ internal sealed class EfSlideRepository(AppDbContext context) : ISlideRepository
             ?? throw new NotFoundException($"Slide {slide.Id} not found.");
         tracked.Description = slide.Description;
         tracked.Observations = slide.Observations;
+        tracked.Stain = slide.Stain;
+        tracked.IsPublished = slide.IsPublished;
         await context.SaveChangesAsync();
         return tracked;
     }

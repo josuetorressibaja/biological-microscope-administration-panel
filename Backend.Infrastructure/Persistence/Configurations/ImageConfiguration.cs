@@ -40,6 +40,21 @@ internal sealed class ImageConfiguration : IEntityTypeConfiguration<Image>
                 vo => vo.Value,
                 i => ImageOrder.Create(i)));
 
+        builder.Property(i => i.Objective)
+            .HasColumnName("objetivo")
+            .IsRequired(false)
+            .HasConversion(new ValueConverter<Objective, int>(
+                vo => vo.Value,
+                i => Objective.Create(i)));
+
+        builder.Property(i => i.MicronsPerPixel)
+            .HasColumnName("micras_por_pixel")
+            .HasPrecision(10, MicronsPerPixel.Decimals)
+            .IsRequired(false)
+            .HasConversion(new ValueConverter<MicronsPerPixel, decimal>(
+                vo => vo.Value,
+                d => MicronsPerPixel.Create(d)));
+
         builder.Property(i => i.UploadedAt)
             .HasColumnName("fecha_carga")
             .IsRequired();
@@ -48,7 +63,11 @@ internal sealed class ImageConfiguration : IEntityTypeConfiguration<Image>
             .HasColumnName("lamina_id")
             .IsRequired();
 
-        builder.ToTable("imagen", t => t.HasCheckConstraint("CK_imagen_orden", "orden >= 1 AND orden <= 6"));
+        builder.ToTable("imagen", t =>
+        {
+            t.HasCheckConstraint("CK_imagen_orden", "orden >= 1 AND orden <= 6");
+            t.HasCheckConstraint("CK_imagen_objetivo", $"objetivo IN ({string.Join(", ", Objective.Allowed)})");
+        });
 
         builder.HasIndex(i => i.SlideId);
     }

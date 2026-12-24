@@ -93,6 +93,7 @@
                           RequiredError="El nombre es obligatorio." Class="mt-2" Variant="Variant.Outlined" />
             <MudTextField @bind-Value="_description" Label="Descripción" Lines="2" Class="mt-2" Variant="Variant.Outlined" />
             <MudTextField @bind-Value="_observations" Label="Observaciones" Lines="2" Class="mt-2" Variant="Variant.Outlined" />
+            <MudTextField @bind-Value="_stain" Label="Tinción" MaxLength="100" Placeholder="Ej.: Gram, azul de lactofenol" Class="mt-2" Variant="Variant.Outlined" />
 
             <MudDivider Class="my-3" />
 
@@ -113,6 +114,13 @@
                                  Style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
                             @img.FileName
                         </MudText>
+                        <MudSelect T="int?" @bind-Value="img.Objective" Label="Objetivo" Clearable="true"
+                                   Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined" Style="max-width:130px">
+                            @foreach (var magnification in ImageDto.Objectives)
+                            {
+                                <MudSelectItem T="int?" Value="magnification">@(magnification)x</MudSelectItem>
+                            }
+                        </MudSelect>
                         <MudChip T="string" Size="Size.Small" Color="Color.Primary">Orden: @(idx + 1)</MudChip>
                         <MudIconButton Icon="@Icons.Material.Filled.Close" Color="Color.Error"
                                        Size="Size.Small" OnClick="@(() => RemoveImage(idx))" />
@@ -174,6 +182,7 @@
     private string _name = string.Empty;
     private string? _description;
     private string? _observations;
+    private string? _stain;
 
     // Images
     private readonly List<PendingImage> _pendingImages = [];
@@ -305,7 +314,8 @@
             var slide = await SlideService.CreateAsync(new CreateSlideDto(
                 _code, _name, boxId,
                 string.IsNullOrWhiteSpace(_description) ? null : _description,
-                string.IsNullOrWhiteSpace(_observations) ? null : _observations));
+                string.IsNullOrWhiteSpace(_observations) ? null : _observations,
+                string.IsNullOrWhiteSpace(_stain) ? null : _stain));
 
             // 4. Upload any pending images. Order is the image's position in the list (1-based),
             // so uploaded images can never collide on the same order value.
@@ -316,7 +326,8 @@
                 try
                 {
                     using var ms = new MemoryStream(img.Content);
-                    await ImageService.UploadAsync(slide.Id, ms, img.FileName, i + 1);
+                    await ImageService.UploadAsync(slide.Id, ms, img.FileName, i + 1,
+                        new UpdateImageCalibrationDto(img.Objective, null));
                 }
                 catch (Exception ex)
                 {
@@ -359,5 +370,6 @@
     {
         public byte[] Content { get; } = content;
         public string FileName { get; } = fileName;
+        public int? Objective { get; set; }
     }
 }

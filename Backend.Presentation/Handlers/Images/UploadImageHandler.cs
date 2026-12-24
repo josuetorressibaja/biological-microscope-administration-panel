@@ -20,7 +20,9 @@ public static class UploadImageHandler
         [FromForm] int order,
         [FromServices] ISlideService slideService,
         [FromServices] IImageService imageService,
-        [FromServices] IFileStorageService fileStorageService)
+        [FromServices] IFileStorageService fileStorageService,
+        [FromForm] int? objective = null,
+        [FromForm] decimal? micronsPerPixel = null)
     {
         var errors = new List<ValidationError>();
 
@@ -33,6 +35,8 @@ public static class UploadImageHandler
         if (!ImageOrder.TryCreate(order, out var imageOrder))
             errors.Add(new("Order", $"Order must be between {ImageOrder.Min} and {ImageOrder.Max}."));
 
+        var calibration = ImageMapper.ParseCalibration(objective, micronsPerPixel, errors);
+
         if (errors.Count > 0) return TypedResults.BadRequest(new ErrorResponse(errors));
 
         var fileUrl = await fileStorageService.SaveAsync(file!.OpenReadStream(), file.FileName);
@@ -43,7 +47,11 @@ public static class UploadImageHandler
         if (!ImageFileName.TryCreate(file.FileName, out var fileName))
             return TypedResults.BadRequest(new ErrorResponse([new("File", $"File name must be at most {ImageFileName.MaxLength} characters.")]));
 
-        var image = new Image(url!, fileName!, imageOrder!, id);
+        var image = new Image(url!, fileName!, imageOrder!, id)
+        {
+            Objective = calibration.Objective,
+            MicronsPerPixel = calibration.MicronsPerPixel,
+        };
         var created = await imageService.CreateAsync(image);
         return TypedResults.Created($"/api/slides/{id}/images", ImageMapper.ToResponse(created));
     }

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Caching;
 using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Endpoints;
 using UCR.EB.BioMicroscopeAdmin.Backend.Presentation.Security;
 
@@ -16,6 +17,7 @@ public static class DependencyInjection
     public static IServiceCollection AddPresentationLayerServices(this IServiceCollection services)
     {
         services.AddAuthorization(AuthPolicies.Configure);
+        services.AddOutputCache(PublicCollectionCache.Configure);
 
         // Slows down password guessing: by default at most 10 login attempts per minute per
         // client IP (Auth:LoginAttemptsPerMinute).
@@ -42,10 +44,16 @@ public static class DependencyInjection
         // Por defecto todo requiere sesión; cada endpoint de escritura exige además rol Admin.
         var api = builder.MapGroup("/api").RequireAuthorization(AuthPolicies.CanRead);
         api.MapAuthEndpoints();
-        api.MapGroupEndpoints();
-        api.MapBoxEndpoints();
-        api.MapSlideEndpoints();
-        api.MapImageEndpoints();
+
+        // Cualquier escritura en el catálogo invalida la caché de la API pública.
+        var catalog = api.MapGroup("").AddEndpointFilter<InvalidatePublicCollectionFilter>();
+        catalog.MapGroupEndpoints();
+        catalog.MapBoxEndpoints();
+        catalog.MapSlideEndpoints();
+        catalog.MapImageEndpoints();
+
+        // Lo que consume el microscopio virtual: anónimo, de solo lectura y solo láminas publicadas.
+        builder.MapGroup("/api/public").AllowAnonymous().MapPublicEndpoints();
         return builder;
     }
 }

@@ -10,4 +10,6 @@ public record SlideDetailResponse(
     int BoxId,
     string? Description,
     string? Observations,
-    List<ImageResponse> Images);
+    List<ImageResponse> Images,
+    string? Stain = null,
+    bool IsPublished = false);

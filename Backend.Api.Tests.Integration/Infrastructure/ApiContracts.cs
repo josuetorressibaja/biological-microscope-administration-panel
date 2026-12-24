@@ -7,7 +7,13 @@ public record LoginResponse(string AccessToken, DateTime ExpiresAtUtc, string Em
 public record CurrentUserResponse(string Email, List<string> Roles);
 public record GroupResponse(int Id, string Name);
 public record BoxResponse(int Id, int Number, string Name, int GroupId);
-public record SlideResponse(int Id, string Code, string Name, int BoxId, string? Description, string? Observations);
-public record ImageResponse(int Id, string FileUrl, string FileName, int Order, DateTime UploadedAt, int SlideId);
-public record SlideDetailResponse(int Id, string Code, string Name, int BoxId, string? Description, string? Observations, List<ImageResponse> Images);
+public record SlideResponse(int Id, string Code, string Name, int BoxId, string? Description, string? Observations, string? Stain, bool IsPublished);
+public record ImageResponse(int Id, string FileUrl, string FileName, int Order, DateTime UploadedAt, int SlideId, int? Objective, decimal? MicronsPerPixel);
+public record SlideDetailResponse(int Id, string Code, string Name, int BoxId, string? Description, string? Observations, List<ImageResponse> Images, string? Stain, bool IsPublished);
 public record PagedSlidesResponse(List<SlideResponse> Items, int TotalCount, int Page, int PageSize);
+public record PublicCollectionResponse(List<PublicGroupResponse> Groups);
+public record PublicGroupResponse(int Id, string Name, List<PublicBoxResponse> Boxes);
+public record PublicBoxResponse(int Id, int Number, string Name, List<PublicSlideSummaryResponse> Slides);
+public record PublicSlideSummaryResponse(int Id, string Code, string Name, string? Stain, string? CoverUrl, List<int> Objectives);
+public record PublicSlideResponse(int Id, string Code, string Name, string? Description, string? Observations, string? Stain, string GroupName, string BoxName, List<PublicImageResponse> Images);
+public record PublicImageResponse(int Id, string Url, int? Objective, decimal? MicronsPerPixel);

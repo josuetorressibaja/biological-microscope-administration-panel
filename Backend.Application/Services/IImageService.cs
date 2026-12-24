@@ -14,7 +14,7 @@ public interface IImageService
     /// <summary>Returns all images for the given slide, ordered by display position.</summary>
     Task<List<Image>> FindBySlideAsync(int slideId);
 
-    /// <summary>Updates the order of an existing image.</summary>
+    /// <summary>Updates the order, objective and calibration of an existing image.</summary>
     Task<Image> UpdateAsync(Image image);
 
     /// <summary>Deletes the image with the given id.</summary>
